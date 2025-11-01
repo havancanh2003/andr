@@ -44,9 +44,9 @@ export default function TabLayout() {
 
       {/* Lịch sử */}
       <Tabs.Screen
-        name="history"
+        name="search"
         options={{
-          title: 'Lịch sử',
+          title: 'Đặt chuyến',
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? 'time' : 'time-outline'}
@@ -59,7 +59,7 @@ export default function TabLayout() {
 
       {/* Tra cứu (nút giữa nổi bật) */}
       <Tabs.Screen
-        name="search"
+        name="history"
         options={{
           title: '',
           tabBarIcon: ({ color, size, focused }) => (

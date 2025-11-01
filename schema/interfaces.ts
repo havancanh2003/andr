@@ -86,3 +86,21 @@ export interface IBooking {
   bookingStatus: "pending" | "confirmed" | "cancelled";
   bookedAt: string;
 }
+export interface INotification {
+  id: string; // id tự sinh (push key)
+  userId: string | "all"; // "all" = thông báo chung, hoặc id user cụ thể
+  title: string; // tiêu đề ngắn
+  message: string; // nội dung chi tiết
+  type: "booking" | "payment" | "system" | "promotion"; // loại thông báo
+  relatedBookingId?: string; // liên kết đến booking (nếu có)
+  createdAt: string; // ISO date
+  read: boolean; // người dùng đã xem chưa
+}
+export interface IBookingHistory {
+  id: string; // id tự sinh (push key)
+  bookingId: string; // liên kết đến IBooking
+  userId: string;
+  action: "created" | "confirmed" | "cancelled" | "paid" | "refunded"; // hành động
+  description: string; // mô tả chi tiết (VD: "Đặt vé ghế 12", "Đã thanh toán vé")
+  createdAt: string; // ISO date
+}

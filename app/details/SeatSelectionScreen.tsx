@@ -71,150 +71,7 @@ export default function SeatSelectionScreen() {
       setCalculatedPrice(0);
     }
   }, [pickupStop, dropoffStop, selectedSeats.length]);
-  // Modal chọn điểm đón/trả
-  // const StopsSelectionModal = () => (
-  //   <Modal
-  //     animationType="slide"
-  //     transparent={true}
-  //     visible={showStopsModal}
-  //     onRequestClose={() => setShowStopsModal(false)}
-  //   >
-  //     <View style={styles.modalOverlay}>
-  //       <View style={[styles.modalContent, styles.stopsModalContent]}>
-  //         <Text style={styles.modalTitle}>Chọn điểm đón & điểm trả</Text>
 
-  //         <TouchableOpacity
-  //           style={styles.modalClose}
-  //           onPress={() => setShowStopsModal(false)}
-  //         >
-  //           <Ionicons name="close" size={24} color="#666" />
-  //         </TouchableOpacity>
-
-  //         {/* Chọn điểm đón */}
-  //         <View style={styles.stopSection}>
-  //           <Text style={styles.stopSectionTitle}>Điểm đón</Text>
-  //           <ScrollView
-  //             style={styles.stopsList}
-  //             horizontal
-  //             showsHorizontalScrollIndicator={false}
-  //           >
-  //             {trip?.routeInfo?.stops
-  //               ?.slice(0, -1)
-  //               .map((stop: any, index: number) => (
-  //                 <TouchableOpacity
-  //                   key={stop.stopId}
-  //                   style={[
-  //                     styles.stopButton,
-  //                     pickupStop === stop.name && styles.selectedStopButton,
-  //                   ]}
-  //                   onPress={() => {
-  //                     setPickupStop(stop.name);
-  //                     // Nếu điểm trả đã chọn và nằm trước điểm đón, reset điểm trả
-  //                     if (
-  //                       dropoffStop &&
-  //                       index >=
-  //                         trip.routeInfo.stops.findIndex(
-  //                           (s: any) => s.name === dropoffStop
-  //                         )
-  //                     ) {
-  //                       setDropoffStop("");
-  //                     }
-  //                   }}
-  //                 >
-  //                   <Text
-  //                     style={[
-  //                       styles.stopButtonText,
-  //                       pickupStop === stop.name &&
-  //                         styles.selectedStopButtonText,
-  //                     ]}
-  //                   >
-  //                     {stop.name}
-  //                   </Text>
-  //                   {index === 0 && (
-  //                     <Text style={styles.stopNote}>(Điểm đầu)</Text>
-  //                   )}
-  //                 </TouchableOpacity>
-  //               ))}
-  //           </ScrollView>
-  //         </View>
-
-  //         {/* Chọn điểm trả */}
-  //         <View style={styles.stopSection}>
-  //           <Text style={styles.stopSectionTitle}>Điểm trả</Text>
-  //           <ScrollView
-  //             style={styles.stopsList}
-  //             horizontal
-  //             showsHorizontalScrollIndicator={false}
-  //           >
-  //             {trip?.routeInfo?.stops
-  //               ?.slice(1)
-  //               .map((stop: any, index: number) => (
-  //                 <TouchableOpacity
-  //                   key={stop.stopId}
-  //                   style={[
-  //                     styles.stopButton,
-  //                     dropoffStop === stop.name && styles.selectedStopButton,
-  //                     !pickupStop && styles.disabledStopButton,
-  //                   ]}
-  //                   disabled={!pickupStop}
-  //                   onPress={() => {
-  //                     const pickupIndex = trip.routeInfo.stops.findIndex(
-  //                       (s: any) => s.name === pickupStop
-  //                     );
-  //                     const dropoffIndex = trip.routeInfo.stops.findIndex(
-  //                       (s: any) => s.name === stop.name
-  //                     );
-
-  //                     if (dropoffIndex > pickupIndex) {
-  //                       setDropoffStop(stop.name);
-  //                     }
-  //                   }}
-  //                 >
-  //                   <Text
-  //                     style={[
-  //                       styles.stopButtonText,
-  //                       dropoffStop === stop.name &&
-  //                         styles.selectedStopButtonText,
-  //                       !pickupStop && styles.disabledStopButtonText,
-  //                     ]}
-  //                   >
-  //                     {stop.name}
-  //                   </Text>
-  //                   {index === trip.routeInfo.stops.slice(1).length - 1 && (
-  //                     <Text style={styles.stopNote}>(Điểm cuối)</Text>
-  //                   )}
-  //                 </TouchableOpacity>
-  //               ))}
-  //           </ScrollView>
-  //         </View>
-
-  //         {/* Hiển thị giá */}
-  //         {pickupStop && dropoffStop && (
-  //           <View style={styles.pricePreview}>
-  //             <Text style={styles.pricePreviewText}>
-  //               Giá vé:{" "}
-  //               {calculatePrice(pickupStop, dropoffStop).toLocaleString(
-  //                 "vi-VN"
-  //               )}{" "}
-  //               đ/ghế
-  //             </Text>
-  //           </View>
-  //         )}
-
-  //         <TouchableOpacity
-  //           style={[
-  //             styles.confirmStopsButton,
-  //             (!pickupStop || !dropoffStop) && styles.disabledButton,
-  //           ]}
-  //           disabled={!pickupStop || !dropoffStop}
-  //           onPress={() => setShowStopsModal(false)}
-  //         >
-  //           <Text style={styles.confirmStopsButtonText}>Xác nhận</Text>
-  //         </TouchableOpacity>
-  //       </View>
-  //     </View>
-  //   </Modal>
-  // );
   useEffect(() => {
     const fetchTrip = async () => {
       try {
@@ -262,6 +119,8 @@ export default function SeatSelectionScreen() {
         seats: JSON.stringify(selectedSeats),
         pickupStop,
         dropoffStop,
+        calculatedPrice: calculatedPrice.toString(), // QUAN TRỌNG: truyền giá đã tính
+        seatPrice: calculatePrice(pickupStop, dropoffStop).toString(), // Truyền giá mỗi ghế
       },
     });
   };

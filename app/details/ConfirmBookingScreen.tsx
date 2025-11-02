@@ -1,6 +1,6 @@
 // screens/ConfirmBookingScreen.tsx
 import { db } from "@/firebaseConfig";
-import { IBookingHistory, INotification } from "@/schema/interfaces";
+import { IBooking, IBookingHistory, INotification } from "@/schema/interfaces";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { get, push, ref, set, update } from "firebase/database";
 import React, { useEffect, useState } from "react";
@@ -16,7 +16,8 @@ import {
 import { useAuth } from "../auth-context";
 
 export default function ConfirmBookingScreen() {
-  const { tripId, seats, pickupStop, dropoffStop } = useLocalSearchParams();
+  const { tripId, seats, pickupStop, dropoffStop, calculatedPrice, seatPrice } =
+    useLocalSearchParams();
   const router = useRouter();
   const { user } = useAuth();
   const selectedSeats = JSON.parse(seats as string);
@@ -73,11 +74,11 @@ export default function ConfirmBookingScreen() {
   };
 
   const getSeatPrice = () => {
-    return calculatePrice(pickupStop as string, dropoffStop as string);
+    return seatPrice ? parseInt(seatPrice as string) : 0;
   };
 
   const getTotalPrice = () => {
-    return getSeatPrice() * selectedSeats.length;
+    return calculatedPrice ? parseInt(calculatedPrice as string) : 0;
   };
 
   // Thêm hàm generate mã booking
@@ -94,19 +95,20 @@ export default function ConfirmBookingScreen() {
     setSaving(true);
 
     try {
-      const seatPrice = getSeatPrice();
+      const seatPriceValue = getSeatPrice();
+      const totalPriceValue = getTotalPrice();
 
       for (const seat of selectedSeats) {
         // === 1. Tạo bản ghi booking ===
         const bookingRef = push(ref(db, "bookings"));
         const newBookingId = bookingRef.key as string;
-
-        const bookingData = {
+        const convTripId = typeof tripId === "string" ? tripId : tripId[0];
+        const bookingData: IBooking = {
           id: newBookingId,
           bookingCode: bookingCode, // Thêm mã booking
           userId: user.id,
           userInfo: user,
-          tripId,
+          tripId: convTripId,
           tripInfo: {
             routeName: trip.routeInfo.name,
             vehiclePlate: trip.vehicleInfo.plateNumber,
@@ -115,7 +117,8 @@ export default function ConfirmBookingScreen() {
           seatNumber: seat,
           pickupStop: pickupStop as string,
           dropoffStop: dropoffStop as string,
-          price: seatPrice,
+          price: seatPriceValue,
+          totalPrice: totalPriceValue,
           paymentStatus: "unpaid",
           bookingStatus: "confirmed",
           bookedAt: new Date().toISOString(),
@@ -208,8 +211,8 @@ export default function ConfirmBookingScreen() {
       </View>
     );
 
-  const seatPrice = getSeatPrice();
-  const totalPrice = getTotalPrice();
+  const seatPriceValue = getSeatPrice();
+  const totalPriceValue = getTotalPrice();
 
   return (
     <>
@@ -339,7 +342,7 @@ export default function ConfirmBookingScreen() {
               <View style={styles.seatRow}>
                 <Text style={styles.seatLabel}>Giá vé/ghế:</Text>
                 <Text style={styles.seatValue}>
-                  {seatPrice.toLocaleString("vi-VN")} đ
+                  {seatPriceValue.toLocaleString("vi-VN")} đ
                 </Text>
               </View>
             </View>
@@ -371,7 +374,7 @@ export default function ConfirmBookingScreen() {
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Tổng tiền:</Text>
               <Text style={styles.paymentValue}>
-                {totalPrice.toLocaleString("vi-VN")} đ
+                {totalPriceValue.toLocaleString("vi-VN")} đ
               </Text>
             </View>
 

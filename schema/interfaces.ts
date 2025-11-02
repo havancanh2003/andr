@@ -22,11 +22,10 @@ export interface ISeat {
   column: number;
   status: "available" | "booked" | "maintenance";
 }
-
 export interface IVehicle {
   id: string;
   plateNumber: string;
-  type: string; // "Limousine", "Xe giường nằm", ...
+  type: "Limousine" | "Xe giường nằm" | "Vip" | "Xe thường"; // "Limousine", "Xe giường nằm", ...
   seatCount: number;
   seatLayout: ISeat[];
   driverName: string;
@@ -92,6 +91,7 @@ export interface IBooking {
   pickupStop: string; // điểm lên
   dropoffStop: string; // điểm xuống
   price: number;
+  totalPrice: number;
   paymentStatus: "unpaid" | "paid" | "refunded";
   bookingStatus: "pending" | "confirmed" | "cancelled";
   bookedAt: string;

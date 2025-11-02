@@ -42,7 +42,7 @@ export async function seed() {
     vehicle_001: {
       id: "vehicle_001",
       plateNumber: "29B-12345",
-      type: "Xe giường nằm 40 chỗ",
+      type: "Xe giường nằm", // Đã sửa
       seatCount: 40,
       seatLayout: Array.from({ length: 40 }, (_, i) => ({
         seatNumber: i + 1,
@@ -56,7 +56,7 @@ export async function seed() {
     vehicle_002: {
       id: "vehicle_002",
       plateNumber: "14B-67890",
-      type: "Limousine 9 chỗ",
+      type: "Limousine", // Đã sửa
       seatCount: 9,
       seatLayout: Array.from({ length: 9 }, (_, i) => ({
         seatNumber: i + 1,
@@ -70,7 +70,7 @@ export async function seed() {
     vehicle_003: {
       id: "vehicle_003",
       plateNumber: "30B-88888",
-      type: "Xe 29 chỗ",
+      type: "Xe thường", // Đã sửa
       seatCount: 29,
       seatLayout: Array.from({ length: 29 }, (_, i) => ({
         seatNumber: i + 1,
@@ -264,6 +264,7 @@ export async function seed() {
       pickupStop: "Bến xe Mỹ Đình",
       dropoffStop: "Bãi Cháy",
       price: 180000,
+      totalPrice: 2160000,
       paymentStatus: "unpaid",
       bookingStatus: "pending",
       bookedAt: "2025-10-22T20:00:00+07:00",
@@ -283,6 +284,7 @@ export async function seed() {
       pickupStop: "Cầu Chương Dương",
       dropoffStop: "Bãi Cháy",
       price: 160000,
+      totalPrice: 480000,
       paymentStatus: "paid",
       bookingStatus: "confirmed",
       bookedAt: "2025-10-22T21:00:00+07:00",
@@ -302,10 +304,11 @@ export async function seed() {
       pickupStop: "Bến xe Mỹ Đình",
       dropoffStop: "Uông Bí",
       price: 150000,
+      totalPrice: 150000,
       paymentStatus: "refunded",
       bookingStatus: "cancelled",
       bookedAt: "2025-10-21T20:00:00+07:00",
-    },
+    } as IBooking,
   };
 
   await set(ref(db, "users"), users);

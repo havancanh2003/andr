@@ -1,217 +1,308 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import React, { useState } from "react";
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-
 export default function HomeDetail() {
-  const [from, setFrom] = useState("Vũng Tàu");
-  const [to, setTo] = useState("Bến xe Miền Đông");
-  const [date, setDate] = useState("27/05/2024");
-  const [time, setTime] = useState("08:00");
-  const [guests, setGuests] = useState("1");
+  const [departure, setDeparture] = useState("Vũng Tàu");
+  const [destination, setDestination] = useState("Bến xe Miền Đông");
+  const [selectedDate, setSelectedDate] = useState("27/05/2024");
+  const [selectedTime, setSelectedTime] = useState("08:00");
+  const [passengerCount, setPassengerCount] = useState(1);
+
+  const increasePassenger = () => {
+    setPassengerCount((prev) => prev + 1);
+  };
+
+  const decreasePassenger = () => {
+    if (passengerCount > 1) {
+      setPassengerCount((prev) => prev - 1);
+    }
+  };
+
+  const handleSearch = () => {
+    // Xử lý tìm kiếm chuyến xe
+    console.log("Tìm kiếm chuyến xe...");
+  };
 
   return (
-    <ScrollView style={styles.container}>
-      {/* Banner */}
-      <Image
-        source={require('@/assets/images/partial-react-logo.png')}
-        style={styles.banner}
-      />
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="light-content" />
 
-      {/* Thông tin người dùng */}
-      <View style={styles.card}>
-        <View style={styles.rowBetween}>
-          <View>
-            <Text style={styles.subText}>Xin chào!</Text>
-            <Text style={styles.userName}>Nguyễn Văn A</Text>
-          </View>
-          <Ionicons name="person-circle-outline" size={48} color="#007AFF" />
+      {/* Header với thông tin khuyến mãi */}
+      <View style={styles.header}>
+        <View style={styles.promoBadge}>
+          <Text style={styles.promoText}>ĐẠT KỶ LỤC DOANH THU</Text>
+          <Text style={styles.promoPercent}>30%</Text>
+        </View>
+
+        <View style={styles.welcomeSection}>
+          <Text style={styles.welcomeText}>Xin chào!</Text>
+          <Text style={styles.userName}>Nguyễn Văn A</Text>
         </View>
       </View>
 
-      {/* Form tìm chuyến */}
-      <View style={[styles.card, { marginTop: 12 }]}>
-        {/* Điểm xuất phát */}
-        <View style={styles.section}>
-          <View style={styles.iconRow}>
-            <Ionicons name="location-outline" size={20} color="#007AFF" />
-            <Text style={styles.label}>Nơi xuất phát</Text>
-          </View>
-          <TextInput
-            style={styles.input}
-            value={from}
-            onChangeText={setFrom}
-            placeholder="Nhập nơi đi"
-          />
-        </View>
-
-        {/* Điểm kết thúc */}
-        <View style={styles.section}>
-          <View style={styles.iconRow}>
-            <Ionicons name="flag-outline" size={20} color="red" />
-            <Text style={styles.label}>Nơi kết thúc</Text>
-          </View>
-          <TextInput
-            style={styles.input}
-            value={to}
-            onChangeText={setTo}
-            placeholder="Nhập nơi đến"
-          />
-        </View>
-
-        {/* Ngày và giờ */}
-        <View style={styles.rowBetween}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <View style={styles.iconRow}>
-              <Ionicons name="calendar-outline" size={18} color="#007AFF" />
-              <Text style={styles.label}>Ngày đi</Text>
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Form tìm kiếm */}
+        <View style={styles.searchForm}>
+          {/* Nơi xuất phát */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputHeader}>
+              <Ionicons name="location-outline" size={16} color="#666" />
+              <Text style={styles.inputLabel}>Nơi xuất phát</Text>
             </View>
-            <TextInput
-              style={styles.input}
-              value={date}
-              onChangeText={setDate}
-            />
-          </View>
-
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <View style={styles.iconRow}>
-              <Ionicons name="time-outline" size={18} color="#007AFF" />
-              <Text style={styles.label}>Giờ khởi hành</Text>
+            <View style={styles.inputContainer}>
+              <TextInput
+                style={styles.input}
+                value={departure}
+                onChangeText={setDeparture}
+                placeholder="Nhập điểm đi"
+              />
             </View>
-            <TextInput
-              style={styles.input}
-              value={time}
-              onChangeText={setTime}
-            />
           </View>
-        </View>
 
-        {/* Số khách */}
-        <View style={styles.section}>
-          <View style={styles.iconRow}>
-            <Ionicons name="people-outline" size={20} color="#007AFF" />
-            <Text style={styles.label}>Số khách</Text>
-          </View>
-          <TextInput
-            style={styles.input}
-            value={guests}
-            onChangeText={setGuests}
-            keyboardType="numeric"
-          />
-        </View>
-
-        {/* Nút tìm kiếm */}
-        <TouchableOpacity style={styles.button}>
-          <Text style={styles.buttonText}>Tìm kiếm</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Điểm đến phổ biến */}
-      <View style={styles.popularSection}>
-        <Text style={styles.popularTitle}>Điểm đến phổ biến</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {["Hà Nội", "Quảng Ninh", "Đà Nẵng", "Nha Trang"].map((city, i) => (
-            <View key={i} style={styles.popularCard}>
-              <Text style={styles.popularText}>{city}</Text>
+          {/* Nơi kết thúc */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputHeader}>
+              <Ionicons name="location-outline" size={16} color="#666" />
+              <Text style={styles.inputLabel}>Nơi kết thúc</Text>
             </View>
-          ))}
-        </ScrollView>
-      </View>
-    </ScrollView>
+            <View style={styles.inputContainer}>
+              <TextInput
+                style={styles.input}
+                value={destination}
+                onChangeText={setDestination}
+                placeholder="Nhập điểm đến"
+              />
+            </View>
+          </View>
+
+          <View style={styles.divider} />
+
+          {/* Chọn ngày đi */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputHeader}>
+              <Ionicons name="calendar-outline" size={16} color="#666" />
+              <Text style={styles.inputLabel}>Chọn ngày đi</Text>
+            </View>
+            <TouchableOpacity style={styles.dateTimeButton}>
+              <Text style={styles.dateTimeText}>{selectedDate}</Text>
+              <Ionicons name="chevron-down" size={16} color="#666" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.divider} />
+
+          {/* Giờ khởi hành */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputHeader}>
+              <Ionicons name="time-outline" size={16} color="#666" />
+              <Text style={styles.inputLabel}>Giờ khởi hành</Text>
+            </View>
+            <TouchableOpacity style={styles.dateTimeButton}>
+              <Text style={styles.dateTimeText}>{selectedTime}</Text>
+              <Ionicons name="chevron-down" size={16} color="#666" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.divider} />
+
+          {/* Số khách */}
+          <View style={styles.inputGroup}>
+            <View style={styles.inputHeader}>
+              <Ionicons name="people-outline" size={16} color="#666" />
+              <Text style={styles.inputLabel}>Số khách</Text>
+            </View>
+            <View style={styles.passengerContainer}>
+              <TouchableOpacity
+                style={styles.passengerButton}
+                onPress={decreasePassenger}
+              >
+                <Ionicons name="remove" size={16} color="#007AFF" />
+              </TouchableOpacity>
+
+              <Text style={styles.passengerCount}>{passengerCount}</Text>
+
+              <TouchableOpacity
+                style={styles.passengerButton}
+                onPress={increasePassenger}
+              >
+                <Ionicons name="add" size={16} color="#007AFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Nút tìm kiếm */}
+          <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
+            <Text style={styles.searchButtonText}>Tìm kiếm</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F2F2F2",
-  },
-  banner: {
-    width: "100%",
-    height: 150,
-    resizeMode: "cover",
-  },
-  card: {
     backgroundColor: "#fff",
-    marginHorizontal: 12,
-    marginTop: 10,
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 2,
   },
-  section: {
-    marginBottom: 12,
+  header: {
+    backgroundColor: "#1E40AF",
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 30,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
-  iconRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  label: {
-    marginLeft: 6,
-    color: "#666",
-    fontSize: 14,
-  },
-  input: {
-    backgroundColor: "#F5F5F5",
-    borderRadius: 8,
-    paddingHorizontal: 10,
+  promoBadge: {
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    fontSize: 15,
-  },
-  rowBetween: {
+    borderRadius: 20,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 20,
   },
-  subText: {
-    color: "#888",
-  },
-  userName: {
-    fontSize: 17,
-    fontWeight: "600",
-  },
-  button: {
-    backgroundColor: "#007AFF",
-    paddingVertical: 12,
-    borderRadius: 10,
-    marginTop: 8,
-  },
-  buttonText: {
-    textAlign: "center",
+  promoText: {
     color: "#fff",
+    fontSize: 12,
     fontWeight: "600",
+  },
+  promoPercent: {
+    color: "#FFD700",
     fontSize: 16,
+    fontWeight: "bold",
   },
-  popularSection: {
-    marginTop: 18,
-    marginHorizontal: 16,
-  },
-  popularTitle: {
-    fontSize: 17,
-    fontWeight: "600",
+  welcomeSection: {
     marginBottom: 10,
   },
-  popularCard: {
-    backgroundColor: "#fff",
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    marginRight: 10,
-    elevation: 2,
+  welcomeText: {
+    color: "#fff",
+    fontSize: 16,
+    opacity: 0.9,
+    marginBottom: 4,
   },
-  popularText: {
-    fontSize: 15,
+  userName: {
+    color: "#fff",
+    fontSize: 24,
+    fontWeight: "bold",
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 20,
+    marginTop: -20,
+  },
+  searchForm: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 5,
+    marginBottom: 20,
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  inputHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  inputLabel: {
+    fontSize: 14,
+    color: "#666",
+    marginLeft: 6,
+    fontWeight: "500",
+  },
+  inputContainer: {
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  input: {
+    fontSize: 16,
+    color: "#1F2937",
+    padding: 0,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "#F3F4F6",
+    marginVertical: 8,
+  },
+  dateTimeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  dateTimeText: {
+    fontSize: 16,
+    color: "#1F2937",
+  },
+  passengerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  passengerButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  passengerCount: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#1F2937",
+    minWidth: 40,
+    textAlign: "center",
+  },
+  searchButton: {
+    backgroundColor: "#007AFF",
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: "center",
+    marginTop: 8,
+    shadowColor: "#007AFF",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  searchButtonText: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "bold",
   },
 });

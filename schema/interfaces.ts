@@ -31,6 +31,7 @@ export interface IStop {
   name: string;
   order: number;
   priceToNext: number; // giá đến điểm kế tiếp
+  accumulatedPrice: number;
 }
 
 export interface IRoute {
@@ -74,12 +75,13 @@ export interface ITripInfoSnapshot {
 
 export interface IBooking {
   id: string;
+  bookingCode: string;
   userId: string;
   userInfo: IUser; // snapshot
   tripId: string;
   tripInfo: ITripInfoSnapshot;
   seatNumber: number;
-  pickupStop: string;  // điểm lên
+  pickupStop: string; // điểm lên
   dropoffStop: string; // điểm xuống
   price: number;
   paymentStatus: "unpaid" | "paid" | "refunded";
@@ -95,10 +97,12 @@ export interface INotification {
   relatedBookingId?: string; // liên kết đến booking (nếu có)
   createdAt: string; // ISO date
   read: boolean; // người dùng đã xem chưa
+  bookingCode?: string;
 }
 export interface IBookingHistory {
   id: string; // id tự sinh (push key)
   bookingId: string; // liên kết đến IBooking
+  bookingCode?: string;
   userId: string;
   action: "created" | "confirmed" | "cancelled" | "paid" | "refunded"; // hành động
   description: string; // mô tả chi tiết (VD: "Đặt vé ghế 12", "Đã thanh toán vé")

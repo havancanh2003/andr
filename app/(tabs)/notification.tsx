@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../auth-context";
 
 export default function NotificationScreen() {
   const [notifications, setNotifications] = useState<INotification[]>([]);
@@ -22,13 +23,15 @@ export default function NotificationScreen() {
   const [filter, setFilter] = useState<"all" | INotification["type"]>("all");
 
   // Giả định user ID - trong thực tế sẽ lấy từ auth
-  const currentUserId = "user_001";
-
+  // const currentUserId = "user_001";
+  const { user } = useAuth();
   useEffect(() => {
     fetchNotifications();
-  }, []);
+  }, [user?.id]); // Thêm dependency user.id
 
   const fetchNotifications = async () => {
+    if (!user?.id) return;
+
     try {
       const snapshot = await get(ref(db, "notifications"));
       if (snapshot.exists()) {
@@ -38,8 +41,7 @@ export default function NotificationScreen() {
         // Lọc thông báo: "all" hoặc của user hiện tại
         const userNotifications = notificationList.filter(
           (notification) =>
-            notification.userId === "all" ||
-            notification.userId === currentUserId
+            notification.userId === "all" || notification.userId === user.id // Sử dụng user.id thực tế
         );
 
         // Sắp xếp theo thời gian mới nhất

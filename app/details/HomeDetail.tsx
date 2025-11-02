@@ -10,9 +10,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../auth-context";
 export default function HomeDetail() {
-  const [departure, setDeparture] = useState("Vũng Tàu");
-  const [destination, setDestination] = useState("Bến xe Miền Đông");
+  const { user } = useAuth();
+  const [departure, setDeparture] = useState("Hà nội");
+  const [destination, setDestination] = useState("Quảng Ninh");
   const [selectedDate, setSelectedDate] = useState("27/05/2024");
   const [selectedTime, setSelectedTime] = useState("08:00");
   const [passengerCount, setPassengerCount] = useState(1);
@@ -45,7 +47,7 @@ export default function HomeDetail() {
 
         <View style={styles.welcomeSection}>
           <Text style={styles.welcomeText}>Xin chào!</Text>
-          <Text style={styles.userName}>Nguyễn Văn A</Text>
+          <Text style={styles.userName}>{user?.name || "Khách"}</Text>
         </View>
       </View>
 

@@ -13,13 +13,15 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../auth-context";
 
 export default function ConfirmBookingScreen() {
   const { tripId, seats, pickupStop, dropoffStop } = useLocalSearchParams();
   const router = useRouter();
+  const { user } = useAuth();
   const selectedSeats = JSON.parse(seats as string);
   const [trip, setTrip] = useState<any>(null);
-  const [user, setUser] = useState<any>(null);
+  // const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [bookingCode, setBookingCode] = useState<string>("");
@@ -33,9 +35,6 @@ export default function ConfirmBookingScreen() {
           if (!tripData.bookedSeats) tripData.bookedSeats = [];
           setTrip(tripData);
         }
-
-        const userSnap = await get(ref(db, "users/user_001"));
-        if (userSnap.exists()) setUser(userSnap.val());
       } catch (err) {
         console.error(err);
         Alert.alert("Lỗi", "Không thể tải dữ liệu xác nhận.");

@@ -5,6 +5,7 @@ import { equalTo, onValue, orderByChild, query, ref } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   SafeAreaView,
@@ -15,20 +16,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-
-interface IUser {
-  id: string;
-  name: string;
-  phone: string;
-  avatar?: string;
-}
+import { useAuth } from "../auth-context";
 
 export default function ProfileScreen() {
-  const [user, setUser] = useState<IUser>({
-    id: "user_001",
-    name: "Nguyễn Văn A",
-    phone: "0339972579",
-  });
+  const { user: authUser, logout } = useAuth(); // Lấy user từ auth context
   const [bookings, setBookings] = useState<IBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"upcoming" | "history">(
@@ -36,11 +27,14 @@ export default function ProfileScreen() {
   );
 
   useEffect(() => {
+    if (!authUser?.id) return;
+
     const q = query(
       ref(db, "bookings"),
       orderByChild("userId"),
-      equalTo(user.id)
+      equalTo(authUser.id)
     );
+
     const unsubscribe = onValue(
       q,
       (snapshot) => {
@@ -62,7 +56,21 @@ export default function ProfileScreen() {
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [authUser?.id]); // Theo dõi authUser.id
+
+  const handleLogout = () => {
+    Alert.alert("Đăng xuất", "Bạn có chắc chắn muốn đăng xuất?", [
+      {
+        text: "Hủy",
+        style: "cancel",
+      },
+      {
+        text: "Đăng xuất",
+        style: "destructive",
+        onPress: logout,
+      },
+    ]);
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -121,7 +129,7 @@ export default function ProfileScreen() {
         booking.bookingStatus === "pending"
       );
     }
-    return true; // history shows all
+    return true;
   });
 
   const BookingCard = ({ item }: { item: IBooking }) => (
@@ -185,6 +193,18 @@ export default function ProfileScreen() {
     </View>
   );
 
+  // Hiển thị loading nếu chưa có user
+  if (!authUser) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#007AFF" />
+          <Text style={styles.loadingText}>Đang tải thông tin...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
@@ -198,7 +218,7 @@ export default function ProfileScreen() {
             <Image
               source={{
                 uri:
-                  user.avatar ||
+                  // authUser.avatar ||
                   "https://cdn-icons-png.flaticon.com/512/149/149071.png",
               }}
               style={styles.avatar}
@@ -207,8 +227,9 @@ export default function ProfileScreen() {
               <Ionicons name="camera-outline" size={16} color="#007AFF" />
             </TouchableOpacity>
           </View>
-          <Text style={styles.name}>{user.name}</Text>
-          <Text style={styles.phone}>{user.phone}</Text>
+          <Text style={styles.name}>{authUser.name}</Text>
+          <Text style={styles.phone}>{authUser.phone}</Text>
+          {authUser.email && <Text style={styles.email}>{authUser.email}</Text>}
 
           <View style={styles.statsContainer}>
             <View style={styles.statItem}>
@@ -229,6 +250,17 @@ export default function ProfileScreen() {
               </Text>
               <Text style={styles.statLabel}>Đã thanh toán</Text>
             </View>
+          </View>
+
+          {/* Logout Button */}
+          <View style={styles.actionsContainer}>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+            >
+              <Ionicons name="log-out-outline" size={20} color="#FF3B30" />
+              <Text style={styles.logoutText}>Đăng xuất</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -361,6 +393,11 @@ const styles = StyleSheet.create({
   phone: {
     fontSize: 16,
     color: "#666",
+    marginBottom: 4,
+  },
+  email: {
+    fontSize: 14,
+    color: "#666",
     marginBottom: 20,
   },
   statsContainer: {
@@ -389,6 +426,27 @@ const styles = StyleSheet.create({
   statDivider: {
     width: 1,
     backgroundColor: "#e0e0e0",
+  },
+  actionsContainer: {
+    width: "100%",
+    marginTop: 20,
+  },
+  logoutButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FF3B3010",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#FF3B3030",
+  },
+  logoutText: {
+    color: "#FF3B30",
+    fontSize: 16,
+    fontWeight: "600",
+    marginLeft: 8,
   },
   historySection: {
     flex: 1,
@@ -506,7 +564,9 @@ const styles = StyleSheet.create({
     color: "#999",
   },
   loadingContainer: {
+    flex: 1,
     alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 40,
   },
   loadingText: {

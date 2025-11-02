@@ -17,8 +17,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../auth-context";
 
 export default function SearchScreen() {
+  const { user } = useAuth();
   const router = useRouter();
   const [trips, setTrips] = useState<any[]>([]);
   const [filteredTrips, setFilteredTrips] = useState<any[]>([]);
@@ -61,6 +63,8 @@ export default function SearchScreen() {
 
     // Filter theo ngày
     const selectedDateString = selectedDate.toISOString().split("T")[0];
+    console.log(selectedDateString);
+
     result = result.filter((trip) => {
       const tripDate = trip.departureTime.split("T")[0];
       return tripDate === selectedDateString;
@@ -408,12 +412,17 @@ export default function SearchScreen() {
 
               <TouchableOpacity
                 style={styles.bookButton}
-                onPress={() =>
+                onPress={() => {
+                  if (!user) {
+                    // Có thể chuyển hướng đến login nếu chưa đăng nhập
+                    router.push("/(auth)/login");
+                    return;
+                  }
                   router.push({
                     pathname: "/details/SeatSelectionScreen",
                     params: { tripId: item.id },
-                  })
-                }
+                  });
+                }}
               >
                 <Text style={styles.bookText}>Đặt chỗ</Text>
               </TouchableOpacity>

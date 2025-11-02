@@ -1,8 +1,5 @@
-import { StyleSheet } from "react-native";
-
-import { db } from "@/firebaseConfig";
-import { onValue, ref } from "firebase/database";
 import { useEffect } from "react";
+import { StyleSheet } from "react-native";
 import HomeDetail from "../details/HomeDetail";
 export default function HomeScreen() {
   useEffect(() => {
@@ -10,15 +7,13 @@ export default function HomeScreen() {
     // set(ref(db, "test/data"), {
     //   message: "Kết nối Firebase thành công!"
     // });
-
     // Đọc dữ liệu mẫu
     // seed().catch(console.error);
-
-    const dataRef = ref(db, "users");
-    onValue(dataRef, (snapshot) => {
-      const data = snapshot.val();
-      console.log("Dữ liệu Firebase:", data);
-    });
+    // const dataRef = ref(db, "users");
+    // onValue(dataRef, (snapshot) => {
+    //   const data = snapshot.val();
+    //   console.log("Dữ liệu Firebase:", data);
+    // });
   }, []);
   return (
     <HomeDetail />

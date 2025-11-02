@@ -1,16 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { useAuth } from "../auth-context";
 
 export default function HistoryScreen() {
   const [activeTab, setActiveTab] = useState("current");
-
+  const { user } = useAuth();
   // Danh sách vé mẫu
   const tickets = [
     {

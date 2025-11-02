@@ -14,9 +14,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../auth-context";
 
 export default function SeatSelectionScreen() {
   const { tripId } = useLocalSearchParams();
+  const { user } = useAuth();
   const router = useRouter();
   const [trip, setTrip] = useState<any>(null);
   const [vehicle, setVehicle] = useState<any>(null);
@@ -249,6 +251,10 @@ export default function SeatSelectionScreen() {
   const total = selectedSeats.length * trip?.priceBase || 0;
 
   const handleBooking = async () => {
+    if (!user) {
+      Alert.alert("Lỗi", "Vui lòng đăng nhập để đặt vé");
+      return;
+    }
     router.push({
       pathname: "/details/ConfirmBookingScreen",
       params: {

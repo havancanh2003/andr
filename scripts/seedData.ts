@@ -1,3 +1,4 @@
+import { simpleHash } from "@/app/utils/hash";
 import { ref, set } from "firebase/database";
 import { db } from "../firebaseConfig";
 import { IBooking, IRoute, IUser, IVehicle } from "../schema/interfaces";
@@ -11,6 +12,8 @@ export async function seed() {
       id: "user_001",
       name: "Nguyễn Văn A",
       phone: "0339972579",
+      email: "customer@example.com",
+      password: simpleHash("customer123"), // Mật khẩu đã băm
       role: "customer",
       createdAt: "2025-10-01T08:00:00+07:00",
     } as IUser,
@@ -18,6 +21,8 @@ export async function seed() {
       id: "user_002",
       name: "Trần Thị B",
       phone: "0909988776",
+      email: "customer2@example.com",
+      password: simpleHash("customer123"),
       role: "customer",
       createdAt: "2025-10-02T09:00:00+07:00",
     } as IUser,
@@ -25,6 +30,8 @@ export async function seed() {
       id: "user_003",
       name: "Admin Nhà Xe",
       phone: "0909000111",
+      email: "admin@example.com",
+      password: simpleHash("admin123"), // Mật khẩu đã băm
       role: "admin",
       createdAt: "2025-10-01T07:30:00+07:00",
     } as IUser,
@@ -301,14 +308,16 @@ export async function seed() {
     },
   };
 
-  // ================= PUSH TO FIREBASE =================
-  //await set(ref(db, "users"), users);
-  //await set(ref(db, "vehicles"), vehicles);
-  await set(ref(db, "routes"), routes);
-  await set(ref(db, "trips"), trips);
+  await set(ref(db, "users"), users);
+  // await set(ref(db, "vehicles"), vehicles);
+  // await set(ref(db, "routes"), routes);
+  // await set(ref(db, "trips"), trips);
   // await set(ref(db, "bookings"), bookings);
 
-  console.log("Full detailed dataset seeded successfully!");
+  console.log("Users seeded successfully!");
+  console.log("Test accounts created:");
+  console.log("Admin: admin@example.com / admin123");
+  console.log("Customer: customer@example.com / customer123");
 }
 
-// seed().catch(console.error);
+seed().catch(console.error);

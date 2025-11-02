@@ -3,10 +3,18 @@ export interface IUser {
   id: string;
   name: string;
   phone: string;
+  email: string;
+  password: string;
   role: "customer" | "admin" | "driver";
   createdAt: string; // ISO date
 }
-
+export interface AuthContextType {
+  user: IUser | null;
+  login: (email: string, password: string) => Promise<boolean>;
+  register: (userData: Omit<IUser, "id" | "createdAt">) => Promise<boolean>;
+  logout: () => void;
+  loading: boolean;
+}
 // ================= VEHICLES =================
 export interface ISeat {
   seatNumber: number;

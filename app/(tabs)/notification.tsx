@@ -30,6 +30,8 @@ export default function NotificationScreen() {
   }, [user?.id]); // Thêm dependency user.id
 
   const fetchNotifications = async () => {
+    console.log(123);
+
     if (!user?.id) return;
 
     try {

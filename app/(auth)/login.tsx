@@ -17,8 +17,19 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const router = useRouter();
+
+  // Nếu đã đăng nhập thì chuyển hướng
+  React.useEffect(() => {
+    if (user) {
+      if (user.role === "admin") {
+        router.replace("/(admin)" as any);
+      } else {
+        router.replace("/(tabs)" as any);
+      }
+    }
+  }, [user]);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -28,9 +39,7 @@ export default function LoginScreen() {
 
     setLoading(true);
     const success = await login(email, password);
-    if (success) {
-      router.replace("/(tabs)");
-    } else {
+    if (!success) {
       setPassword("");
     }
     setLoading(false);
@@ -144,7 +153,7 @@ export default function LoginScreen() {
             <Text style={{ color: "#6b7280", marginBottom: 8 }}>
               Chưa có tài khoản?
             </Text>
-            <Link href={`/(auth)/register` as any} asChild>
+            <Link href="/(auth)/register" asChild>
               <TouchableOpacity>
                 <Text
                   style={{ color: "#3b82f6", fontWeight: "600", fontSize: 16 }}

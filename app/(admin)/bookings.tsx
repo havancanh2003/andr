@@ -1,8 +1,17 @@
 // app/admin/bookings.tsx
 import { db } from "@/firebaseConfig";
-import { IBooking } from "@/schema/interfaces";
+import { IBooking, INotification } from "@/schema/interfaces";
 import { useRouter } from "expo-router";
-import { onValue, orderByChild, query, ref, update } from "firebase/database";
+import {
+  get,
+  onValue,
+  orderByChild,
+  push,
+  query,
+  ref,
+  set,
+  update,
+} from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -74,13 +83,13 @@ export default function BookingsManagement() {
       filtered = filtered.filter(
         (booking) =>
           booking.bookingCode
-            .toLowerCase()
+            ?.toLowerCase()
             .includes(searchQuery.toLowerCase()) ||
           booking.userInfo.name
-            .toLowerCase()
+            ?.toLowerCase()
             .includes(searchQuery.toLowerCase()) ||
           booking.tripInfo.routeName
-            .toLowerCase()
+            ?.toLowerCase()
             .includes(searchQuery.toLowerCase())
       );
     }
@@ -128,11 +137,56 @@ export default function BookingsManagement() {
     newStatus: BookingStatus
   ) => {
     try {
+      const booking = bookings.find((b) => b.id === bookingId);
+      if (!booking) {
+        Alert.alert("Lỗi", "Không tìm thấy thông tin vé");
+        return;
+      }
+
       const bookingRef = ref(db, `bookings/${bookingId}`);
-      await update(bookingRef, {
+      const updates: any = {
         bookingStatus: newStatus,
-        ...(newStatus === "cancelled" && { paymentStatus: "refunded" }),
-      });
+      };
+
+      if (newStatus === "cancelled") {
+        // updates.paymentStatus = "unpaid";
+
+        // Cập nhật lại danh sách ghế đã đặt trong trip
+        const tripRef = ref(db, `trips/${booking.tripId}`);
+        const tripSnapshot = await get(tripRef);
+
+        if (tripSnapshot.exists()) {
+          const tripData = tripSnapshot.val();
+          if (tripData.bookedSeats && Array.isArray(tripData.bookedSeats)) {
+            // Lọc bỏ ghế đã hủy khỏi danh sách bookedSeats
+            const updatedBookedSeats = tripData.bookedSeats.filter(
+              (seat: number) => seat !== booking.seatNumber
+            );
+
+            // Cập nhật lại danh sách ghế đã đặt
+            await update(tripRef, {
+              bookedSeats: updatedBookedSeats,
+            });
+          }
+        }
+      }
+      await update(bookingRef, updates);
+      if (newStatus === "cancelled") {
+        // Gửi thông báo cho người dùng
+        const notiRef = push(ref(db, "notifications"));
+        const noti: INotification = {
+          id: notiRef.key!,
+          userId: booking.userId,
+          title: "Vé đã bị hủy",
+          message: `Vé mã ${booking.bookingCode} trên chuyến ${booking.tripInfo.routeName} đã bị hủy. Số tiền sẽ được hoàn lại (nếu đã thanh toán).`,
+          type: "booking",
+          relatedBookingId: booking.id,
+          bookingCode: booking.bookingCode,
+          createdAt: new Date().toISOString(),
+          read: false,
+        };
+        await set(notiRef, noti);
+      }
       Alert.alert(
         "Thành công",
         `Đã cập nhật trạng thái vé thành ${getStatusText(newStatus)}`

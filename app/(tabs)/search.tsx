@@ -1,15 +1,13 @@
 import { db } from "@/firebaseConfig";
 import { Ionicons } from "@expo/vector-icons";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
 import { get, ref } from "firebase/database";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Image,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,7 +15,342 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { useAuth } from "../auth-context";
+
+// Định nghĩa interface cho filter
+interface PriceRange {
+  min: number;
+  max: number;
+}
+
+interface FilterOptions {
+  vehicleTypes: string[];
+  priceRange: PriceRange;
+  availableSeats: number;
+}
+
+// Tách FilterModal thành component độc lập
+const FilterModal = React.memo(
+  ({
+    visible,
+    onClose,
+    filterOptions,
+    onVehicleTypeToggle,
+    onPriceRangeChange,
+    onSeatsChange,
+    onReset,
+    onApply,
+    availableVehicleTypes,
+    filteredTripsCount,
+  }: {
+    visible: boolean;
+    onClose: () => void;
+    filterOptions: FilterOptions;
+    onVehicleTypeToggle: (type: string) => void;
+    onPriceRangeChange: (field: "min" | "max", value: string) => void;
+    onSeatsChange: (value: string) => void;
+    onReset: () => void;
+    onApply: () => void;
+    availableVehicleTypes: string[];
+    filteredTripsCount: number;
+  }) => {
+    return (
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={visible}
+        onRequestClose={onClose}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.filterModalContent]}>
+            <Text style={styles.modalTitle}>Bộ lọc</Text>
+
+            <TouchableOpacity style={styles.modalClose} onPress={onClose}>
+              <Ionicons name="close" size={24} color="#666" />
+            </TouchableOpacity>
+
+            <ScrollView style={styles.filterContent}>
+              {/* Loại xe */}
+              <View style={styles.filterSection}>
+                <Text style={styles.filterLabel}>Loại xe</Text>
+                <View style={styles.vehicleTypeContainer}>
+                  {availableVehicleTypes.map((type) => (
+                    <TouchableOpacity
+                      key={type}
+                      style={[
+                        styles.vehicleTypeButton,
+                        filterOptions.vehicleTypes.includes(type) &&
+                          styles.vehicleTypeButtonActive,
+                      ]}
+                      onPress={() => onVehicleTypeToggle(type)}
+                    >
+                      <Text
+                        style={[
+                          styles.vehicleTypeText,
+                          filterOptions.vehicleTypes.includes(type) &&
+                            styles.vehicleTypeTextActive,
+                        ]}
+                      >
+                        {type}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {/* Khoảng giá */}
+              <View style={styles.filterSection}>
+                <Text style={styles.filterLabel}>Khoảng giá</Text>
+                <View style={styles.priceRangeContainer}>
+                  <View style={styles.priceInputGroup}>
+                    <Text style={styles.priceLabel}>Từ</Text>
+                    <View style={styles.priceInputWrapper}>
+                      <TextInput
+                        style={styles.priceInput}
+                        value={filterOptions.priceRange.min.toString()}
+                        onChangeText={(value) =>
+                          onPriceRangeChange("min", value)
+                        }
+                        keyboardType="numeric"
+                        placeholder="0"
+                      />
+                      <Text style={styles.currencyText}>đ</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.priceInputGroup}>
+                    <Text style={styles.priceLabel}>Đến</Text>
+                    <View style={styles.priceInputWrapper}>
+                      <TextInput
+                        style={styles.priceInput}
+                        value={filterOptions.priceRange.max.toString()}
+                        onChangeText={(value) =>
+                          onPriceRangeChange("max", value)
+                        }
+                        keyboardType="numeric"
+                        placeholder="1000000"
+                      />
+                      <Text style={styles.currencyText}>đ</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+
+              {/* Số chỗ trống tối thiểu */}
+              <View style={styles.filterSection}>
+                <Text style={styles.filterLabel}>Số chỗ trống tối thiểu</Text>
+                <View style={styles.seatsContainer}>
+                  <TextInput
+                    style={styles.seatsInput}
+                    value={filterOptions.availableSeats.toString()}
+                    onChangeText={onSeatsChange}
+                    keyboardType="numeric"
+                    placeholder="0"
+                  />
+                  <Text style={styles.seatsLabel}>chỗ</Text>
+                </View>
+              </View>
+
+              {/* Thống kê filter */}
+              <View style={styles.filterStats}>
+                <Text style={styles.filterStatsText}>
+                  Đang hiển thị: {filteredTripsCount} chuyến
+                </Text>
+              </View>
+            </ScrollView>
+
+            {/* Action buttons */}
+            <View style={styles.filterActions}>
+              <TouchableOpacity
+                style={[styles.filterButton, styles.resetButton]}
+                onPress={onReset}
+              >
+                <Text style={styles.resetButtonText}>Đặt lại</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.filterButton, styles.applyButton]}
+                onPress={onApply}
+              >
+                <Text style={styles.applyButtonText}>Áp dụng</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+);
+
+// Tách SortModal thành component độc lập
+const SortModal = React.memo(
+  ({
+    visible,
+    onClose,
+    sortBy,
+    onSortChange,
+  }: {
+    visible: boolean;
+    onClose: () => void;
+    sortBy: string;
+    onSortChange: (key: string) => void;
+  }) => {
+    const sortOptions = [
+      { key: "departureTime", label: "Giờ khởi hành sớm nhất" },
+      { key: "arrivalTime", label: "Giờ đến sớm nhất" },
+      { key: "priceLowToHigh", label: "Giá thấp đến cao" },
+      { key: "priceHighToLow", label: "Giá cao đến thấp" },
+    ];
+
+    return (
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={visible}
+        onRequestClose={onClose}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Sắp xếp theo</Text>
+
+            <TouchableOpacity style={styles.modalClose} onPress={onClose}>
+              <Ionicons name="close" size={24} color="#666" />
+            </TouchableOpacity>
+
+            {sortOptions.map((option) => (
+              <TouchableOpacity
+                key={option.key}
+                style={styles.sortOption}
+                onPress={() => onSortChange(option.key)}
+              >
+                <Text style={styles.sortOptionText}>{option.label}</Text>
+                {sortBy === option.key && (
+                  <Ionicons name="checkmark" size={20} color="#007AFF" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+);
+
+// Tách StopsModal thành component độc lập
+const StopsModal = React.memo(
+  ({
+    visible,
+    onClose,
+    stops,
+    routeName,
+  }: {
+    visible: boolean;
+    onClose: () => void;
+    stops: any[];
+    routeName: string;
+  }) => {
+    return (
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={visible}
+        onRequestClose={onClose}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.stopsModalContent]}>
+            <Text style={styles.modalTitle}>Điểm đón/trả</Text>
+            <Text style={styles.routeName}>{routeName}</Text>
+
+            <TouchableOpacity style={styles.modalClose} onPress={onClose}>
+              <Ionicons name="close" size={24} color="#666" />
+            </TouchableOpacity>
+
+            <FlatList
+              data={stops}
+              keyExtractor={(item) => item.stopId}
+              contentContainerStyle={styles.stopsList}
+              renderItem={({ item, index }) => (
+                <View style={styles.stopItem}>
+                  <View style={styles.stopIndicator}>
+                    <View style={styles.stopDot} />
+                    {index < stops.length - 1 && (
+                      <View style={styles.stopLine} />
+                    )}
+                  </View>
+                  <View style={styles.stopInfo}>
+                    <Text style={styles.stopName}>{item.name}</Text>
+                    <Text style={styles.stopOrder}>
+                      Điểm {item.order} {index === 0 && "(Điểm đầu)"}
+                      {index === stops.length - 1 && "(Điểm cuối)"}
+                    </Text>
+                    {item.priceToNext > 0 && (
+                      <Text style={styles.stopPrice}>
+                        +{item.priceToNext.toLocaleString("vi-VN")} đ
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              )}
+            />
+
+            <View style={styles.stopsFooter}>
+              <Text style={styles.stopsNote}>
+                💡 Giá vé được tính từ điểm đón đến điểm trả
+              </Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+);
+
+// Tách PolicyModal thành component độc lập
+const PolicyModal = React.memo(
+  ({ visible, onClose }: { visible: boolean; onClose: () => void }) => {
+    return (
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={visible}
+        onRequestClose={onClose}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.policyModalContent]}>
+            <Text style={styles.modalTitle}>Chính sách vé xe</Text>
+
+            <TouchableOpacity style={styles.modalClose} onPress={onClose}>
+              <Ionicons name="close" size={24} color="#666" />
+            </TouchableOpacity>
+
+            <ScrollView style={styles.policyContent}>
+              <Text style={styles.policySectionTitle}>
+                1. Đặt vé & Thanh toán
+              </Text>
+              <Text style={styles.policyText}>
+                - Vé được đặt tối đa 30 ngày trước chuyến đi{"\n"}- Hủy vé trước
+                24h: hoàn 90% giá vé{"\n"}- Hủy vé trước 12h: hoàn 70% giá vé
+                {"\n"}- Hủy vé dưới 12h: không hoàn tiền
+              </Text>
+
+              <Text style={styles.policySectionTitle}>2. Lên xe</Text>
+              <Text style={styles.policyText}>
+                - Có mặt tại điểm đón trước 15 phút{"\n"}- Xuất trình vé điện tử
+                hoặc CMND/CCCD
+              </Text>
+
+              <Text style={styles.policySectionTitle}>3. Hành lý</Text>
+              <Text style={styles.policyText}>
+                - Miễn phí 20kg hành lý/xe{"\n"}- Quá cước: 5.000 đ/kg
+              </Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+);
 
 export default function SearchScreen() {
   const { user } = useAuth();
@@ -34,7 +367,23 @@ export default function SearchScreen() {
   const [selectedTripStops, setSelectedTripStops] = useState<any[]>([]);
   const [selectedTripName, setSelectedTripName] = useState("");
   const [showPolicyModal, setShowPolicyModal] = useState(false);
-  const [showPicker, setShowPicker] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  // State cho bộ lọc
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
+    vehicleTypes: [],
+    priceRange: { min: 0, max: 1000000 },
+    availableSeats: 0,
+  });
+
+  // Các loại xe có sẵn
+  const availableVehicleTypes = [
+    "Limousine",
+    "Xe giường nằm",
+    "Vip",
+    "Xe thường",
+  ];
+
   useEffect(() => {
     const fetchTrips = async () => {
       try {
@@ -62,12 +411,18 @@ export default function SearchScreen() {
     let result = [...trips];
 
     // Filter theo ngày
-    const selectedDateString = selectedDate.toISOString().split("T")[0];
-    console.log(selectedDateString);
+    const selectedDateStart = new Date(selectedDate);
+    selectedDateStart.setHours(0, 0, 0, 0);
+
+    const selectedDateEnd = new Date(selectedDate);
+    selectedDateEnd.setHours(23, 59, 59, 999);
 
     result = result.filter((trip) => {
-      const tripDate = trip.departureTime.split("T")[0];
-      return tripDate === selectedDateString;
+      const tripDepartureTime = new Date(trip.departureTime);
+      return (
+        tripDepartureTime >= selectedDateStart &&
+        tripDepartureTime <= selectedDateEnd
+      );
     });
 
     // Filter theo search query
@@ -80,6 +435,30 @@ export default function SearchScreen() {
           trip.vehicleInfo.plateNumber.toLowerCase().includes(query)
       );
     }
+
+    // Filter theo loại xe
+    if (filterOptions.vehicleTypes.length > 0) {
+      result = result.filter((trip) =>
+        filterOptions.vehicleTypes.includes(trip.vehicleInfo.type)
+      );
+    }
+
+    // Filter theo khoảng giá
+    result = result.filter(
+      (trip) =>
+        trip.priceBase >= filterOptions.priceRange.min &&
+        trip.priceBase <= filterOptions.priceRange.max
+    );
+
+    // Filter theo số chỗ trống
+    if (filterOptions.availableSeats > 0) {
+      result = result.filter(
+        (trip) => trip.availableSeats >= filterOptions.availableSeats
+      );
+    }
+
+    // Filter chỉ hiển thị active trips
+    result = result.filter((trip) => trip.status === "active");
 
     // Sort trips
     result.sort((a, b) => {
@@ -104,215 +483,93 @@ export default function SearchScreen() {
     });
 
     setFilteredTrips(result);
-  }, [trips, selectedDate, searchQuery, sortBy]);
+  }, [trips, selectedDate, searchQuery, sortBy, filterOptions]);
 
-  const formatTime = (iso: string) => {
+  // Sử dụng useCallback để tránh tạo lại hàm mỗi lần render
+  const handleVehicleTypeToggle = useCallback((type: string) => {
+    setFilterOptions((prev) => {
+      const newTypes = prev.vehicleTypes.includes(type)
+        ? prev.vehicleTypes.filter((t) => t !== type)
+        : [...prev.vehicleTypes, type];
+
+      return { ...prev, vehicleTypes: newTypes };
+    });
+  }, []);
+
+  const handlePriceRangeChange = useCallback(
+    (field: "min" | "max", value: string) => {
+      const numValue = value === "" ? 0 : parseInt(value) || 0;
+      setFilterOptions((prev) => ({
+        ...prev,
+        priceRange: {
+          ...prev.priceRange,
+          [field]: numValue,
+        },
+      }));
+    },
+    []
+  );
+
+  const handleSeatsChange = useCallback((value: string) => {
+    const numValue = value === "" ? 0 : parseInt(value) || 0;
+    setFilterOptions((prev) => ({
+      ...prev,
+      availableSeats: numValue,
+    }));
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    setFilterOptions({
+      vehicleTypes: [],
+      priceRange: { min: 0, max: 1000000 },
+      availableSeats: 0,
+    });
+  }, []);
+
+  const applyFilters = useCallback(() => {
+    setShowFilterModal(false);
+  }, []);
+
+  const handleSortChange = useCallback((key: string) => {
+    setSortBy(key);
+    setShowSortModal(false);
+  }, []);
+
+  const handleShowStops = useCallback((trip: any) => {
+    setSelectedTripStops(trip.routeInfo.stops || []);
+    setSelectedTripName(trip.routeInfo.name);
+    setShowStopsModal(true);
+  }, []);
+
+  const formatTime = useCallback((iso: string) => {
     const d = new Date(iso);
     return d.toLocaleTimeString("vi-VN", {
       hour: "2-digit",
       minute: "2-digit",
     });
-  };
+  }, []);
 
-  const formatDate = (date: Date) => {
+  const formatDate = useCallback((date: Date) => {
     return date.toLocaleDateString("vi-VN", {
       weekday: "long",
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
     });
-  };
+  }, []);
 
-  const changeDate = (days: number) => {
-    const newDate = new Date(selectedDate);
-    newDate.setDate(newDate.getDate() + days);
-    setSelectedDate(newDate);
-  };
+  const handleDateConfirm = useCallback((date: Date) => {
+    setSelectedDate(date);
+    setShowDatePicker(false);
+  }, []);
 
-  const handleShowStops = (trip: any) => {
-    setSelectedTripStops(trip.routeInfo.stops || []);
-    setSelectedTripName(trip.routeInfo.name);
-    setShowStopsModal(true);
-  };
-
-  const FilterModal = () => (
-    <Modal
-      animationType="slide"
-      transparent={true}
-      visible={showFilterModal}
-      onRequestClose={() => setShowFilterModal(false)}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Bộ lọc</Text>
-
-          <TouchableOpacity
-            style={styles.modalClose}
-            onPress={() => setShowFilterModal(false)}
-          >
-            <Ionicons name="close" size={24} color="#666" />
-          </TouchableOpacity>
-          <View style={styles.filterSection}>
-            <Text style={styles.filterLabel}>Loại xe</Text>
-            {/* Thêm các option filter loại xe ở đây */}
-          </View>
-
-          <View style={styles.filterSection}>
-            <Text style={styles.filterLabel}>Giá vé</Text>
-            {/* Thêm slider hoặc input cho giá vé */}
-          </View>
-
-          <TouchableOpacity style={styles.applyButton}>
-            <Text style={styles.applyButtonText}>Áp dụng</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
-  );
-
-  const SortModal = () => (
-    <Modal
-      animationType="slide"
-      transparent={true}
-      visible={showSortModal}
-      onRequestClose={() => setShowSortModal(false)}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Sắp xếp theo</Text>
-
-          <TouchableOpacity
-            style={styles.modalClose}
-            onPress={() => setShowSortModal(false)}
-          >
-            <Ionicons name="close" size={24} color="#666" />
-          </TouchableOpacity>
-
-          {[
-            { key: "departureTime", label: "Giờ khởi hành sớm nhất" },
-            { key: "arrivalTime", label: "Giờ đến sớm nhất" },
-            { key: "priceLowToHigh", label: "Giá thấp đến cao" },
-            { key: "priceHighToLow", label: "Giá cao đến thấp" },
-          ].map((option) => (
-            <TouchableOpacity
-              key={option.key}
-              style={styles.sortOption}
-              onPress={() => {
-                setSortBy(option.key);
-                setShowSortModal(false);
-              }}
-            >
-              <Text style={styles.sortOptionText}>{option.label}</Text>
-              {sortBy === option.key && (
-                <Ionicons name="checkmark" size={20} color="#007AFF" />
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-    </Modal>
-  );
-
-  const StopsModal = () => (
-    <Modal
-      animationType="slide"
-      transparent={true}
-      visible={showStopsModal}
-      onRequestClose={() => setShowStopsModal(false)}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={[styles.modalContent, styles.stopsModalContent]}>
-          <Text style={styles.modalTitle}>Điểm đón/trả</Text>
-          <Text style={styles.routeName}>{selectedTripName}</Text>
-
-          <TouchableOpacity
-            style={styles.modalClose}
-            onPress={() => setShowStopsModal(false)}
-          >
-            <Ionicons name="close" size={24} color="#666" />
-          </TouchableOpacity>
-
-          <FlatList
-            data={selectedTripStops}
-            keyExtractor={(item) => item.stopId}
-            contentContainerStyle={styles.stopsList}
-            renderItem={({ item, index }) => (
-              <View style={styles.stopItem}>
-                <View style={styles.stopIndicator}>
-                  <View style={styles.stopDot} />
-                  {index < selectedTripStops.length - 1 && (
-                    <View style={styles.stopLine} />
-                  )}
-                </View>
-                <View style={styles.stopInfo}>
-                  <Text style={styles.stopName}>{item.name}</Text>
-                  <Text style={styles.stopOrder}>
-                    Điểm {item.order} {index === 0 && "(Điểm đầu)"}
-                    {index === selectedTripStops.length - 1 && "(Điểm cuối)"}
-                  </Text>
-                  {item.priceToNext > 0 && (
-                    <Text style={styles.stopPrice}>
-                      +{item.priceToNext.toLocaleString("vi-VN")} đ
-                    </Text>
-                  )}
-                </View>
-              </View>
-            )}
-          />
-
-          <View style={styles.stopsFooter}>
-            <Text style={styles.stopsNote}>
-              💡 Giá vé được tính từ điểm đón đến điểm trả
-            </Text>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-  // Modal Chính sách (PolicyModal)
-  const PolicyModal = () => (
-    <Modal
-      animationType="slide"
-      transparent={true}
-      visible={showPolicyModal}
-      onRequestClose={() => setShowPolicyModal(false)}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={[styles.modalContent, styles.policyModalContent]}>
-          <Text style={styles.modalTitle}>Chính sách vé xe</Text>
-
-          <TouchableOpacity
-            style={styles.modalClose}
-            onPress={() => setShowPolicyModal(false)}
-          >
-            <Ionicons name="close" size={24} color="#666" />
-          </TouchableOpacity>
-
-          {/* Dữ liệu fix cứng */}
-          <ScrollView style={styles.policyContent}>
-            <Text style={styles.policySectionTitle}>
-              1. Đặt vé & Thanh toán
-            </Text>
-            <Text style={styles.policyText}>
-              - Vé được đặt tối đa 30 ngày trước chuyến đi{"\n"}- Hủy vé trước
-              24h: hoàn 90% giá vé{"\n"}- Hủy vé trước 12h: hoàn 70% giá vé
-              {"\n"}- Hủy vé dưới 12h: không hoàn tiền
-            </Text>
-
-            <Text style={styles.policySectionTitle}>2. Lên xe</Text>
-            <Text style={styles.policyText}>
-              - Có mặt tại điểm đón trước 15 phút{"\n"}- Xuất trình vé điện tử
-              hoặc CMND/CCCD
-            </Text>
-
-            <Text style={styles.policySectionTitle}>3. Hành lý</Text>
-            <Text style={styles.policyText}>
-              - Miễn phí 20kg hành lý/xe{"\n"}- Quá cước: 5.000 đ/kg
-            </Text>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+  const changeDate = useCallback(
+    (days: number) => {
+      const newDate = new Date(selectedDate);
+      newDate.setDate(newDate.getDate() + days);
+      setSelectedDate(newDate);
+    },
+    [selectedDate]
   );
 
   if (loading) {
@@ -353,7 +610,7 @@ export default function SearchScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => setShowPicker(true)}
+          onPress={() => setShowDatePicker(true)}
           style={styles.dateDisplay}
         >
           <Text style={styles.dateText}>{formatDate(selectedDate)}</Text>
@@ -365,19 +622,18 @@ export default function SearchScreen() {
         >
           <Ionicons name="chevron-forward" size={20} color="#007AFF" />
         </TouchableOpacity>
-        {/* Hiển thị calendar picker */}
-        {showPicker && (
-          <DateTimePicker
-            value={selectedDate}
-            mode="date"
-            display={Platform.OS === "ios" ? "spinner" : "calendar"}
-            onChange={(event, date) => {
-              setShowPicker(false);
-              if (date) setSelectedDate(date);
-            }}
-            minimumDate={new Date()}
-          />
-        )}
+
+        <DateTimePickerModal
+          isVisible={showDatePicker}
+          mode="date"
+          onConfirm={handleDateConfirm}
+          onCancel={() => setShowDatePicker(false)}
+          date={selectedDate}
+          locale="vi_VN"
+          confirmTextIOS="Xác nhận"
+          cancelTextIOS="Hủy"
+          minimumDate={new Date()}
+        />
       </View>
 
       {/* Trip List */}
@@ -414,12 +670,11 @@ export default function SearchScreen() {
                 style={styles.bookButton}
                 onPress={() => {
                   if (!user) {
-                    // Có thể chuyển hướng đến login nếu chưa đăng nhập
                     router.push("/(auth)/login");
                     return;
                   }
                   router.push({
-                    pathname: "/details/SeatSelectionScreen",
+                    pathname: "/details/seat-selection-screen",
                     params: { tripId: item.id },
                   });
                 }}
@@ -432,7 +687,7 @@ export default function SearchScreen() {
             <View style={styles.infoRow}>
               <Image
                 source={{
-                  uri: "https://cdn-icons-png.flaticon.com/512/2332/2332102.png",
+                  uri: "https://images.icon-icons.com/196/PNG/128/car_23773.png",
                 }}
                 style={styles.vehicleImage}
               />
@@ -495,6 +750,15 @@ export default function SearchScreen() {
         >
           <Ionicons name="filter-outline" size={20} color="#666" />
           <Text style={styles.footerText}>Bộ lọc</Text>
+          {/* Hiển thị badge nếu có filter đang active */}
+          {(filterOptions.vehicleTypes.length > 0 ||
+            filterOptions.priceRange.min > 0 ||
+            filterOptions.priceRange.max < 1000000 ||
+            filterOptions.availableSeats > 0) && (
+            <View style={styles.filterBadge}>
+              <Text style={styles.filterBadgeText}>!</Text>
+            </View>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -506,16 +770,45 @@ export default function SearchScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Modals */}
-      <FilterModal />
-      <SortModal />
-      <StopsModal />
-      <PolicyModal />
+      {/* Sử dụng các Modal component độc lập */}
+      <FilterModal
+        visible={showFilterModal}
+        onClose={() => setShowFilterModal(false)}
+        filterOptions={filterOptions}
+        onVehicleTypeToggle={handleVehicleTypeToggle}
+        onPriceRangeChange={handlePriceRangeChange}
+        onSeatsChange={handleSeatsChange}
+        onReset={resetFilters}
+        onApply={applyFilters}
+        availableVehicleTypes={availableVehicleTypes}
+        filteredTripsCount={filteredTrips.length}
+      />
+
+      <SortModal
+        visible={showSortModal}
+        onClose={() => setShowSortModal(false)}
+        sortBy={sortBy}
+        onSortChange={handleSortChange}
+      />
+
+      <StopsModal
+        visible={showStopsModal}
+        onClose={() => setShowStopsModal(false)}
+        stops={selectedTripStops}
+        routeName={selectedTripName}
+      />
+
+      <PolicyModal
+        visible={showPolicyModal}
+        onClose={() => setShowPolicyModal(false)}
+      />
     </View>
   );
 }
 
+// Styles giữ nguyên như trước...
 const styles = StyleSheet.create({
+  // ... (giữ nguyên tất cả các styles từ code trước)
   container: {
     flex: 1,
     backgroundColor: "#F6F8FB",
@@ -715,11 +1008,28 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 20,
     paddingVertical: 8,
+    position: "relative",
   },
   footerText: {
     color: "#444",
     fontWeight: "500",
     fontSize: 14,
+  },
+  filterBadge: {
+    position: "absolute",
+    top: 2,
+    right: 12,
+    backgroundColor: "#FF3B30",
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filterBadgeText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "bold",
   },
   modalOverlay: {
     flex: 1,
@@ -733,8 +1043,14 @@ const styles = StyleSheet.create({
     padding: 20,
     minHeight: 300,
   },
+  filterModalContent: {
+    maxHeight: "80%",
+  },
   stopsModalContent: {
     maxHeight: "80%",
+  },
+  policyModalContent: {
+    maxHeight: "70%",
   },
   modalTitle: {
     fontSize: 18,
@@ -755,27 +1071,133 @@ const styles = StyleSheet.create({
     right: 20,
     padding: 4,
   },
+  // Filter Modal Styles
+  filterContent: {
+    flex: 1,
+  },
   filterSection: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   filterLabel: {
     fontSize: 16,
-    fontWeight: "500",
-    marginBottom: 8,
+    fontWeight: "600",
+    marginBottom: 12,
     color: "#333",
+  },
+  vehicleTypeContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  vehicleTypeButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: "#f5f5f5",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+  },
+  vehicleTypeButtonActive: {
+    backgroundColor: "#007AFF",
+    borderColor: "#007AFF",
+  },
+  vehicleTypeText: {
+    fontSize: 14,
+    color: "#666",
+  },
+  vehicleTypeTextActive: {
+    color: "#fff",
+    fontWeight: "500",
+  },
+  priceRangeContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  priceInputGroup: {
+    flex: 1,
+  },
+  priceLabel: {
+    fontSize: 14,
+    color: "#666",
+    marginBottom: 6,
+  },
+  priceInputWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+  },
+  priceInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  currencyText: {
+    fontSize: 14,
+    color: "#666",
+    marginLeft: 4,
+  },
+  seatsContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+  },
+  seatsInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  seatsLabel: {
+    fontSize: 14,
+    color: "#666",
+    marginLeft: 8,
+  },
+  filterStats: {
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#f0f0f0",
+  },
+  filterStatsText: {
+    fontSize: 14,
+    color: "#666",
+    textAlign: "center",
+  },
+  filterActions: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 16,
+  },
+  filterButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  resetButton: {
+    backgroundColor: "#f5f5f5",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
   },
   applyButton: {
     backgroundColor: "#007AFF",
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: "center",
-    marginTop: 20,
+  },
+  resetButtonText: {
+    color: "#666",
+    fontWeight: "600",
+    fontSize: 16,
   },
   applyButtonText: {
     color: "#fff",
     fontWeight: "600",
     fontSize: 16,
   },
+  // Các styles khác giữ nguyên...
   sortOption: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -862,10 +1284,6 @@ const styles = StyleSheet.create({
     color: "#666",
     textAlign: "center",
     fontStyle: "italic",
-  },
-  // Thêm styles mới
-  policyModalContent: {
-    maxHeight: "70%",
   },
   policyContent: {
     flex: 1,

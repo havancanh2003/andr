@@ -97,7 +97,12 @@ export default function SeatSelectionScreen() {
   }, [tripId]);
 
   const toggleSeat = (seatNumber: number) => {
-    if ((trip.bookedSeats || []).includes(seatNumber)) return;
+    if (
+      (trip.bookedSeats || []).includes(seatNumber) ||
+      !pickupStop ||
+      !dropoffStop
+    )
+      return;
     setSelectedSeats((prev) =>
       prev.includes(seatNumber)
         ? prev.filter((s) => s !== seatNumber)
@@ -113,7 +118,7 @@ export default function SeatSelectionScreen() {
       return;
     }
     router.push({
-      pathname: "/details/ConfirmBookingScreen",
+      pathname: "/details/confirm-booking-screen",
       params: {
         tripId,
         seats: JSON.stringify(selectedSeats),

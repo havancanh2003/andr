@@ -6,11 +6,12 @@ import { Alert } from "react-native";
 import { simpleHash, verifyPassword } from "./utils/hash";
 // @ts-ignore
 import AsyncStorage from "@react-native-async-storage/async-storage";
+
 interface AuthContextType {
   user: IUser | null;
   login: (email: string, password: string) => Promise<boolean>;
   register: (userData: Omit<IUser, "id" | "createdAt">) => Promise<boolean>;
-  logout: () => void;
+  logout: () => Promise<void>;
   loading: boolean;
 }
 
@@ -19,6 +20,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<IUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Kiểm tra phiên đăng nhập khi khởi động app
   useEffect(() => {
@@ -29,7 +31,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const storedUser = await AsyncStorage.getItem("user");
       if (storedUser) {
-        setUser(JSON.parse(storedUser));
+        const userData = JSON.parse(storedUser);
+        setUser(userData);
       }
     } catch (error) {
       console.error("Error checking stored auth:", error);
@@ -71,8 +74,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      setUser(foundUser);
-      await AsyncStorage.setItem("user", JSON.stringify(foundUser));
+      // Cập nhật thông tin user đầy đủ
+      const userWithId = {
+        ...foundUser,
+        id: foundUserKey,
+      };
+
+      setUser(userWithId);
+      await AsyncStorage.setItem("user", JSON.stringify(userWithId));
       return true;
     } catch (error: any) {
       console.error("Login error:", error);
@@ -110,12 +119,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const newUser: IUser = {
         ...userData,
         id: newUserRef.key!,
-        password: simpleHash(userData.password), // Băm mật khẩu
+        password: simpleHash(userData.password),
         createdAt: new Date().toISOString(),
       };
 
       await set(newUserRef, newUser);
-
       Alert.alert("Thành công", "Đăng ký thành công! Vui lòng đăng nhập.");
       return true;
     } catch (error: any) {
@@ -129,31 +137,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async (): Promise<void> => {
     try {
+      if (isLoggingOut) return;
+
+      setIsLoggingOut(true);
       console.log("Starting logout process...");
+
+      // Xóa state trước
       setUser(null);
+
+      // Xóa storage
       await AsyncStorage.removeItem("user");
+
       console.log("Logout successful - user cleared");
 
-      // Điều hướng về login ngay lập tức
-      // Sử dụng window.location hoặc expo-router navigation
-      const { router } = require("expo-router");
-      router.replace("/(auth)/login");
-      //   if (typeof window !== "undefined") {
-      //     // For web
-      //     window.location.href = "/";
-      //   } else {
-      //     // For mobile - sử dụng expo-router
-      //     const { router } = require("expo-router");
-      //     router.replace("/(auth)/login");
-      //   }
+      // Reset trạng thái
+      setIsLoggingOut(false);
     } catch (error) {
       console.error("Logout error:", error);
+      setIsLoggingOut(false);
       throw error;
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        login,
+        register,
+        logout,
+        loading: loading || isLoggingOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

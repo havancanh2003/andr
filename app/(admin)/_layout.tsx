@@ -23,7 +23,7 @@ export default function AdminLayout() {
   return (
     <Stack>
       <Stack.Screen
-        name="dashboard"
+        name="index"
         options={{
           title: `Chào mừng, ${user?.name}`,
           headerRight: () => (

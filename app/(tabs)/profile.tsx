@@ -19,7 +19,7 @@ import {
 import { useAuth } from "../auth-context";
 
 export default function ProfileScreen() {
-  const { user: authUser, logout } = useAuth(); // Lấy user từ auth context
+  const { user: authUser, logout } = useAuth();
   const [bookings, setBookings] = useState<IBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"upcoming" | "history">(
@@ -56,7 +56,24 @@ export default function ProfileScreen() {
     );
 
     return () => unsubscribe();
-  }, [authUser?.id]); // Theo dõi authUser.id
+  }, [authUser?.id]);
+
+  const filteredBookings = bookings.filter((booking) => {
+    const now = new Date();
+    const departureTime = new Date(booking.tripInfo.departureTime);
+
+    if (activeTab === "upcoming") {
+      // Tab "Sắp tới": chỉ hiển thị các booking confirmed/pending và chưa khởi hành
+      return (
+        (booking.bookingStatus === "confirmed" ||
+          booking.bookingStatus === "pending") &&
+        departureTime > now
+      );
+    } else {
+      // Tab "Lịch sử": hiển thị tất cả các booking đã khởi hành hoặc đã hủy
+      return departureTime <= now || booking.bookingStatus === "cancelled";
+    }
+  });
 
   const handleLogout = () => {
     Alert.alert("Đăng xuất", "Bạn có chắc chắn muốn đăng xuất?", [
@@ -122,16 +139,6 @@ export default function ProfileScreen() {
     });
   };
 
-  const filteredBookings = bookings.filter((booking) => {
-    if (activeTab === "upcoming") {
-      return (
-        booking.bookingStatus === "confirmed" ||
-        booking.bookingStatus === "pending"
-      );
-    }
-    return true;
-  });
-
   const BookingCard = ({ item }: { item: IBooking }) => (
     <View style={styles.bookingCard}>
       <View style={styles.bookingHeader}>
@@ -186,14 +193,11 @@ export default function ProfileScreen() {
 
       <View style={styles.bookingFooter}>
         <Text style={styles.price}>{item.price.toLocaleString("vi-VN")} đ</Text>
-        <Text style={styles.bookingDate}>
-          Đặt ngày: {formatDate(item.bookedAt)}
-        </Text>
+        <Text style={styles.bookingCode}>Mã: {item.bookingCode}</Text>
       </View>
     </View>
   );
 
-  // Hiển thị loading nếu chưa có user
   if (!authUser) {
     return (
       <SafeAreaView style={styles.container}>
@@ -217,9 +221,7 @@ export default function ProfileScreen() {
           <View style={styles.avatarContainer}>
             <Image
               source={{
-                uri:
-                  // authUser.avatar ||
-                  "https://cdn-icons-png.flaticon.com/512/149/149071.png",
+                uri: "https://cdn-icons-png.flaticon.com/512/149/149071.png",
               }}
               style={styles.avatar}
             />
@@ -234,14 +236,23 @@ export default function ProfileScreen() {
           <View style={styles.statsContainer}>
             <View style={styles.statItem}>
               <Text style={styles.statNumber}>{bookings.length}</Text>
-              <Text style={styles.statLabel}>Chuyến đi</Text>
+              <Text style={styles.statLabel}>Tổng vé</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Text style={styles.statNumber}>
-                {bookings.filter((b) => b.bookingStatus === "confirmed").length}
+                {
+                  bookings.filter((b) => {
+                    const departureTime = new Date(b.tripInfo.departureTime);
+                    return (
+                      (b.bookingStatus === "confirmed" ||
+                        b.bookingStatus === "pending") &&
+                      departureTime > new Date()
+                    );
+                  }).length
+                }
               </Text>
-              <Text style={styles.statLabel}>Đã xác nhận</Text>
+              <Text style={styles.statLabel}>Sắp tới</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
@@ -252,7 +263,6 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Logout Button */}
           <View style={styles.actionsContainer}>
             <TouchableOpacity
               style={styles.logoutButton}
@@ -559,7 +569,7 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#E53935",
   },
-  bookingDate: {
+  bookingCode: {
     fontSize: 12,
     color: "#999",
   },

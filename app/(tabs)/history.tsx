@@ -1,12 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { StyleSheet } from "react-native";
 import { useAuth } from "../auth-context";
 
 export default function HistoryScreen() {
@@ -49,89 +42,88 @@ export default function HistoryScreen() {
   ];
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.title}>Lịch sử</Text>
+    <></>
+    // <ScrollView style={styles.container}>
+    //   <Text style={styles.title}>Lịch sử</Text>
 
-      {/* Tabs */}
-      <View style={styles.tabs}>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === "current" && styles.activeTab]}
-          onPress={() => setActiveTab("current")}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              activeTab === "current" && styles.activeText,
-            ]}
-          >
-            Vé hiện tại
-          </Text>
-        </TouchableOpacity>
+    //   <View style={styles.tabs}>
+    //     <TouchableOpacity
+    //       style={[styles.tab, activeTab === "current" && styles.activeTab]}
+    //       onPress={() => setActiveTab("current")}
+    //     >
+    //       <Text
+    //         style={[
+    //           styles.tabText,
+    //           activeTab === "current" && styles.activeText,
+    //         ]}
+    //       >
+    //         Vé hiện tại
+    //       </Text>
+    //     </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.tab, activeTab === "done" && styles.activeTab]}
-          onPress={() => setActiveTab("done")}
-        >
-          <Text
-            style={[styles.tabText, activeTab === "done" && styles.activeText]}
-          >
-            Vé đã đi
-          </Text>
-        </TouchableOpacity>
+    //     <TouchableOpacity
+    //       style={[styles.tab, activeTab === "done" && styles.activeTab]}
+    //       onPress={() => setActiveTab("done")}
+    //     >
+    //       <Text
+    //         style={[styles.tabText, activeTab === "done" && styles.activeText]}
+    //       >
+    //         Vé đã đi
+    //       </Text>
+    //     </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.tab, activeTab === "cancel" && styles.activeTab]}
-          onPress={() => setActiveTab("cancel")}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              activeTab === "cancel" && styles.activeText,
-            ]}
-          >
-            Vé đã hủy
-          </Text>
-        </TouchableOpacity>
-      </View>
+    //     <TouchableOpacity
+    //       style={[styles.tab, activeTab === "cancel" && styles.activeTab]}
+    //       onPress={() => setActiveTab("cancel")}
+    //     >
+    //       <Text
+    //         style={[
+    //           styles.tabText,
+    //           activeTab === "cancel" && styles.activeText,
+    //         ]}
+    //       >
+    //         Vé đã hủy
+    //       </Text>
+    //     </TouchableOpacity>
+    //   </View>
 
-      {/* Danh sách vé */}
-      {tickets.map((t) => (
-        <View key={t.id} style={styles.ticketCard}>
-          <View style={styles.rowBetween}>
-            <View>
-              <Text style={styles.time}>{t.time}</Text>
-              <Text style={styles.date}>{t.date}</Text>
-            </View>
-            <Text style={[styles.status, { color: t.color }]}>{t.status}</Text>
-          </View>
+    //   {tickets.map((t) => (
+    //     <View key={t.id} style={styles.ticketCard}>
+    //       <View style={styles.rowBetween}>
+    //         <View>
+    //           <Text style={styles.time}>{t.time}</Text>
+    //           <Text style={styles.date}>{t.date}</Text>
+    //         </View>
+    //         <Text style={[styles.status, { color: t.color }]}>{t.status}</Text>
+    //       </View>
 
-          <View style={styles.infoSection}>
-            <Text style={styles.label}>
-              Mã vé: <Text style={styles.bold}>{t.code}</Text>
-            </Text>
+    //       <View style={styles.infoSection}>
+    //         <Text style={styles.label}>
+    //           Mã vé: <Text style={styles.bold}>{t.code}</Text>
+    //         </Text>
 
-            <View style={styles.row}>
-              <Ionicons name="location-outline" color="green" size={16} />
-              <Text style={styles.routeText}>{t.from}</Text>
-            </View>
-            <View style={styles.row}>
-              <Ionicons name="flag-outline" color="red" size={16} />
-              <Text style={styles.routeText}>{t.to}</Text>
-            </View>
+    //         <View style={styles.row}>
+    //           <Ionicons name="location-outline" color="green" size={16} />
+    //           <Text style={styles.routeText}>{t.from}</Text>
+    //         </View>
+    //         <View style={styles.row}>
+    //           <Ionicons name="flag-outline" color="red" size={16} />
+    //           <Text style={styles.routeText}>{t.to}</Text>
+    //         </View>
 
-            <Text style={styles.label}>Số ghế: {t.seat}</Text>
-            <Text style={styles.label}>Giờ tới bến: {t.arriveTime}</Text>
-          </View>
+    //         <Text style={styles.label}>Số ghế: {t.seat}</Text>
+    //         <Text style={styles.label}>Giờ tới bến: {t.arriveTime}</Text>
+    //       </View>
 
-          <View style={styles.footer}>
-            <Text style={styles.small}>Biển số xe: {t.license}</Text>
-            <Text style={styles.small}>Vị trí xe: {t.position}</Text>
-            <Text style={styles.small}>Tên tài xế: {t.driver}</Text>
-            <Text style={styles.small}>SĐT: {t.phone}</Text>
-          </View>
-        </View>
-      ))}
-    </ScrollView>
+    //       <View style={styles.footer}>
+    //         <Text style={styles.small}>Biển số xe: {t.license}</Text>
+    //         <Text style={styles.small}>Vị trí xe: {t.position}</Text>
+    //         <Text style={styles.small}>Tên tài xế: {t.driver}</Text>
+    //         <Text style={styles.small}>SĐT: {t.phone}</Text>
+    //       </View>
+    //     </View>
+    //   ))}
+    // </ScrollView>
   );
 }
 

@@ -118,7 +118,7 @@ export default function ConfirmBookingScreen() {
           pickupStop: pickupStop as string,
           dropoffStop: dropoffStop as string,
           price: seatPriceValue,
-          totalPrice: totalPriceValue,
+          totalPrice: seatPriceValue,
           paymentStatus: "unpaid",
           bookingStatus: "confirmed",
           bookedAt: new Date().toISOString(),
@@ -165,7 +165,7 @@ export default function ConfirmBookingScreen() {
         [
           {
             text: "OK",
-            onPress: () => router.replace("/"),
+            onPress: () => router.replace("/(tabs)"),
           },
         ]
       );

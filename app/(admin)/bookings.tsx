@@ -1,17 +1,12 @@
-// app/admin/bookings.tsx
-import { db } from "@/firebaseConfig";
+import {
+  addNotification,
+  getAllBookingsWithDetails,
+  getTripById,
+  updateBookingStatus,
+  updateTripSeats,
+} from "@/schema/databaseService";
 import { IBooking, INotification } from "@/schema/interfaces";
 import { useRouter } from "expo-router";
-import {
-  get,
-  onValue,
-  orderByChild,
-  push,
-  query,
-  ref,
-  set,
-  update,
-} from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -24,6 +19,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { generateId } from "../utils/hash";
 
 type BookingStatus = "pending" | "confirmed" | "cancelled";
 type PaymentStatus = "unpaid" | "paid" | "refunded";
@@ -50,29 +46,27 @@ export default function BookingsManagement() {
     filterBookings();
   }, [bookings, searchQuery, statusFilter, paymentFilter]);
 
-  const loadBookings = () => {
-    setLoading(true);
-    const bookingsRef = query(ref(db, "bookings"), orderByChild("bookedAt"));
+  const loadBookings = async () => {
+    try {
+      setLoading(true);
+      // Lấy tất cả bookings từ SQLite
+      const bookingsList = await getAllBookingsWithDetails();
 
-    onValue(bookingsRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const bookingsList = Object.keys(data).map((key) => ({
-          ...data[key],
-          id: key,
-        }));
-        // Sắp xếp theo thời gian đặt (mới nhất trước)
-        bookingsList.sort(
-          (a, b) =>
-            new Date(b.bookedAt).getTime() - new Date(a.bookedAt).getTime()
-        );
-        setBookings(bookingsList);
-      } else {
-        setBookings([]);
-      }
+      // Sắp xếp theo thời gian đặt (mới nhất trước)
+      bookingsList.sort(
+        (a, b) =>
+          new Date(b.bookedAt).getTime() - new Date(a.bookedAt).getTime()
+      );
+
+      setBookings(bookingsList);
+    } catch (error) {
+      console.error("Error loading bookings:", error);
+      Alert.alert("Lỗi", "Không thể tải danh sách vé");
+      setBookings([]);
+    } finally {
       setLoading(false);
       setRefreshing(false);
-    });
+    }
   };
 
   const filterBookings = () => {
@@ -116,7 +110,7 @@ export default function BookingsManagement() {
       { text: "Hủy", style: "cancel" },
       {
         text: "Xác nhận",
-        onPress: () => updateBookingStatus(bookingId, "confirmed"),
+        onPress: () => updateBookingStatusInDB(bookingId, "confirmed"),
       },
     ]);
   };
@@ -127,12 +121,12 @@ export default function BookingsManagement() {
       {
         text: "Hủy vé",
         style: "destructive",
-        onPress: () => updateBookingStatus(bookingId, "cancelled"),
+        onPress: () => updateBookingStatusInDB(bookingId, "cancelled"),
       },
     ]);
   };
 
-  const updateBookingStatus = async (
+  const updateBookingStatusInDB = async (
     bookingId: string,
     newStatus: BookingStatus
   ) => {
@@ -143,39 +137,30 @@ export default function BookingsManagement() {
         return;
       }
 
-      const bookingRef = ref(db, `bookings/${bookingId}`);
-      const updates: any = {
-        bookingStatus: newStatus,
-      };
+      // Cập nhật trạng thái booking trong SQLite
+      await updateBookingStatus(bookingId, newStatus);
 
       if (newStatus === "cancelled") {
-        // updates.paymentStatus = "unpaid";
-
         // Cập nhật lại danh sách ghế đã đặt trong trip
-        const tripRef = ref(db, `trips/${booking.tripId}`);
-        const tripSnapshot = await get(tripRef);
+        const trip = await getTripById(booking.tripId);
+        if (trip && Array.isArray(trip.bookedSeats)) {
+          // Lọc bỏ ghế đã hủy khỏi danh sách bookedSeats
+          const updatedBookedSeats = trip.bookedSeats.filter(
+            (seat: number) => seat !== booking.seatNumber
+          );
 
-        if (tripSnapshot.exists()) {
-          const tripData = tripSnapshot.val();
-          if (tripData.bookedSeats && Array.isArray(tripData.bookedSeats)) {
-            // Lọc bỏ ghế đã hủy khỏi danh sách bookedSeats
-            const updatedBookedSeats = tripData.bookedSeats.filter(
-              (seat: number) => seat !== booking.seatNumber
-            );
-
-            // Cập nhật lại danh sách ghế đã đặt
-            await update(tripRef, {
-              bookedSeats: updatedBookedSeats,
-            });
-          }
+          // Cập nhật lại danh sách ghế đã đặt và tăng availableSeats
+          const newAvailableSeats = trip.availableSeats + 1;
+          await updateTripSeats(
+            booking.tripId,
+            updatedBookedSeats,
+            newAvailableSeats
+          );
         }
-      }
-      await update(bookingRef, updates);
-      if (newStatus === "cancelled") {
+
         // Gửi thông báo cho người dùng
-        const notiRef = push(ref(db, "notifications"));
-        const noti: INotification = {
-          id: notiRef.key!,
+        const notification: INotification = {
+          id: generateId(),
           userId: booking.userId,
           title: "Vé đã bị hủy",
           message: `Vé mã ${booking.bookingCode} trên chuyến ${booking.tripInfo.routeName} đã bị hủy. Số tiền sẽ được hoàn lại (nếu đã thanh toán).`,
@@ -185,15 +170,19 @@ export default function BookingsManagement() {
           createdAt: new Date().toISOString(),
           read: false,
         };
-        await set(notiRef, noti);
+        await addNotification(notification);
       }
+
       Alert.alert(
         "Thành công",
         `Đã cập nhật trạng thái vé thành ${getStatusText(newStatus)}`
       );
+
+      // Tải lại danh sách
+      await loadBookings();
     } catch (error) {
+      console.error("Error updating booking status:", error);
       Alert.alert("Lỗi", "Không thể cập nhật trạng thái vé");
-      console.error(error);
     }
   };
 
@@ -461,7 +450,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   filterRow: {
-    // flexDirection: "row",
     alignItems: "flex-start",
     marginBottom: 10,
   },
@@ -472,7 +460,6 @@ const styles = StyleSheet.create({
     width: 80,
   },
   filterButtons: {
-    // flex: 1,
     flexDirection: "row",
     flexWrap: "wrap",
     marginTop: 5,

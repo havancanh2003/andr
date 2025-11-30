@@ -1,8 +1,11 @@
 // app/admin/vehicle-form.tsx
-import { db } from "@/firebaseConfig";
+import {
+  addVehicle,
+  getVehicleById,
+  updateVehicle,
+} from "@/schema/databaseService";
 import { ISeat, IVehicle } from "@/schema/interfaces";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { onValue, ref, set } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -31,7 +34,7 @@ export default function VehicleForm() {
 
   const [formData, setFormData] = useState({
     plateNumber: "",
-    type: "Limousine" as IVehicle["type"], // Khởi tạo là string rỗng, nhưng phải là một trong vehicleTypes
+    type: "Limousine" as IVehicle["type"],
     seatCount: "",
     driverName: "",
     status: "active" as IVehicle["status"],
@@ -43,22 +46,25 @@ export default function VehicleForm() {
     }
   }, [id]);
 
-  const loadVehicle = () => {
+  const loadVehicle = async () => {
     setLoading(true);
-    const vehicleRef = ref(db, `vehicles/${id}`);
-    onValue(vehicleRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
+    try {
+      const vehicleData = await getVehicleById(id as string);
+      if (vehicleData) {
         setFormData({
-          plateNumber: data.plateNumber,
-          type: data.type,
-          seatCount: data.seatCount.toString(),
-          driverName: data.driverName || "",
-          status: data.status,
+          plateNumber: vehicleData.plateNumber,
+          type: vehicleData.type,
+          seatCount: vehicleData.seatCount.toString(),
+          driverName: vehicleData.driverName || "",
+          status: vehicleData.status,
         });
       }
+    } catch (error) {
+      Alert.alert("Lỗi", "Không thể tải thông tin xe");
+      console.error(error);
+    } finally {
       setLoading(false);
-    });
+    }
   };
 
   const generateSeatLayout = (seatCount: number): ISeat[] => {
@@ -101,7 +107,11 @@ export default function VehicleForm() {
         status: formData.status,
       };
 
-      await set(ref(db, `vehicles/${vehicleId}`), vehicleData);
+      if (id) {
+        await updateVehicle(vehicleData);
+      } else {
+        await addVehicle(vehicleData);
+      }
 
       Alert.alert("Thành công", id ? "Đã cập nhật xe" : "Đã thêm xe mới", [
         { text: "OK", onPress: () => router.back() },
@@ -154,6 +164,7 @@ export default function VehicleForm() {
           onChangeText={(value) => handleChange("driverName", value)}
           placeholder="Nhập tên tài xế (tùy chọn)"
         />
+
         <Text style={styles.label}>Loại xe *</Text>
         <View style={styles.typeContainer}>
           {vehicleTypes.map((type) => (
@@ -176,6 +187,7 @@ export default function VehicleForm() {
             </TouchableOpacity>
           ))}
         </View>
+
         <Text style={styles.label}>Trạng thái</Text>
         <View style={styles.statusContainer}>
           {(["active", "inactive", "maintenance"] as const).map((status) => (
@@ -265,7 +277,7 @@ const styles = StyleSheet.create({
   typeOption: {
     flex: 1,
     minWidth: "48%",
-    padding: 5,
+    padding: 12,
     borderRadius: 8,
     backgroundColor: "#f0f0f0",
     alignItems: "center",
@@ -288,7 +300,7 @@ const styles = StyleSheet.create({
   },
   statusOption: {
     flex: 1,
-    padding: 5,
+    padding: 12,
     borderRadius: 8,
     backgroundColor: "#f0f0f0",
     alignItems: "center",

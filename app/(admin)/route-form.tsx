@@ -1,8 +1,11 @@
 // app/admin/route-form.tsx
-import { db } from "@/firebaseConfig";
+import {
+  addRouteWithStops,
+  getRouteById,
+  updateRoute,
+} from "@/schema/databaseService";
 import { IRoute, IStop } from "@/schema/interfaces";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { onValue, ref, set } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -38,23 +41,26 @@ export default function RouteForm() {
     }
   }, [id]);
 
-  const loadRoute = () => {
+  const loadRoute = async () => {
     setLoading(true);
-    const routeRef = ref(db, `routes/${id}`);
-    onValue(routeRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
+    try {
+      const routeData = await getRouteById(id as string);
+      if (routeData) {
         setFormData({
-          name: data.name,
-          duration: data.duration,
-          distanceKm: data.distanceKm.toString(),
-          totalPrice: data.totalPrice.toString(),
-          status: data.status,
+          name: routeData.name,
+          duration: routeData.duration,
+          distanceKm: routeData.distanceKm.toString(),
+          totalPrice: routeData.totalPrice.toString(),
+          status: routeData.status,
         });
-        setStops(data.stops || []);
+        setStops(routeData.stops || []);
       }
+    } catch (error) {
+      Alert.alert("Lỗi", "Không thể tải thông tin tuyến đường");
+      console.error(error);
+    } finally {
       setLoading(false);
-    });
+    }
   };
 
   const addStop = () => {
@@ -152,18 +158,25 @@ export default function RouteForm() {
     setSaving(true);
     try {
       const routeId = id ? id.toString() : `route_${Date.now()}`;
-      const routeData: IRoute = {
+      const totalPrice =
+        stops.length > 0 ? stops[stops.length - 1].accumulatedPrice : 0;
+
+      const routeData: Omit<IRoute, "stops"> = {
         id: routeId,
         name: formData.name,
         duration: formData.duration,
         distanceKm: distanceKm,
-        stops: stops,
-        totalPrice:
-          stops.length > 0 ? stops[stops.length - 1].accumulatedPrice : 0,
+        totalPrice: totalPrice,
         status: formData.status,
       };
 
-      await set(ref(db, `routes/${routeId}`), routeData);
+      if (id) {
+        // Update existing route
+        await updateRoute(routeData, stops);
+      } else {
+        // Create new route
+        await addRouteWithStops(routeData, stops);
+      }
 
       Alert.alert(
         "Thành công",

@@ -44,7 +44,12 @@ export default function AdminDashboard() {
       color: "#9C27B0",
     },
   ];
-
+  // useEffect(() => {
+  //   initDatabase();
+  // }, []);
+  // useEffect(() => {
+  //   seedDatabase();
+  // }, []);
   return (
     <ScrollView style={styles.container}>
       {/* <View style={styles.header}>

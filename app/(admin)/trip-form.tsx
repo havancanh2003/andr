@@ -1,8 +1,13 @@
 // app/admin/trip-form.tsx
-import { db } from "@/firebaseConfig";
+import {
+  addTrip,
+  getRoutesWithStops,
+  getTripById,
+  getVehicles,
+  updateTrip,
+} from "@/schema/databaseService";
 import { IRoute, ITrip, IVehicle } from "@/schema/interfaces";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { onValue, ref, set } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -43,57 +48,43 @@ export default function TripForm() {
     }
   }, [id]);
 
-  const loadRoutesAndVehicles = () => {
-    // Load routes
-    const routesRef = ref(db, "routes");
-    onValue(routesRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const routesList = Object.keys(data).map((key) => ({
-          ...data[key],
-          id: key,
-        }));
-        setRoutes(
-          routesList.filter((route: IRoute) => route.status === "active")
-        );
-      }
-    });
+  const loadRoutesAndVehicles = async () => {
+    try {
+      // Load active routes
+      const routesData = await getRoutesWithStops();
+      setRoutes(routesData.filter((route) => route.status === "active"));
 
-    // Load vehicles
-    const vehiclesRef = ref(db, "vehicles");
-    onValue(vehiclesRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const vehiclesList = Object.keys(data).map((key) => ({
-          ...data[key],
-          id: key,
-        }));
-        setVehicles(
-          vehiclesList.filter(
-            (vehicle: IVehicle) => vehicle.status === "active"
-          )
-        );
-      }
-    });
+      // Load active vehicles
+      const vehiclesData = await getVehicles();
+      setVehicles(
+        vehiclesData.filter((vehicle) => vehicle.status === "active")
+      );
+    } catch (error) {
+      Alert.alert("Lỗi", "Không thể tải danh sách tuyến đường và xe");
+      console.error(error);
+    }
   };
 
-  const loadTrip = () => {
+  const loadTrip = async () => {
     setLoading(true);
-    const tripRef = ref(db, `trips/${id}`);
-    onValue(tripRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
+    try {
+      const tripData = await getTripById(id as string);
+      if (tripData) {
         setFormData({
-          routeId: data.routeId,
-          vehicleId: data.vehicleId,
-          departureTime: new Date(data.departureTime),
-          arrivalTime: new Date(data.arrivalTime),
-          priceBase: data.priceBase.toString(),
-          status: data.status,
+          routeId: tripData.routeId,
+          vehicleId: tripData.vehicleId,
+          departureTime: new Date(tripData.departureTime),
+          arrivalTime: new Date(tripData.arrivalTime),
+          priceBase: tripData.priceBase.toString(),
+          status: tripData.status,
         });
       }
+    } catch (error) {
+      Alert.alert("Lỗi", "Không thể tải thông tin chuyến đi");
+      console.error(error);
+    } finally {
       setLoading(false);
-    });
+    }
   };
 
   const showDeparturePicker = () => {
@@ -152,6 +143,7 @@ export default function TripForm() {
     setSaving(true);
     try {
       const tripId = id ? id.toString() : `trip_${Date.now()}`;
+
       const tripData: ITrip = {
         id: tripId,
         routeId: formData.routeId,
@@ -171,7 +163,11 @@ export default function TripForm() {
         status: formData.status,
       };
 
-      await set(ref(db, `trips/${tripId}`), tripData);
+      if (id) {
+        await updateTripHandler(tripData);
+      } else {
+        await addTrip(tripData);
+      }
 
       Alert.alert(
         "Thành công",
@@ -183,6 +179,18 @@ export default function TripForm() {
       console.error(error);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const updateTripHandler = async (tripData: ITrip): Promise<void> => {
+    // Since we don't have updateTrip in services yet, we'll create a simple implementation
+    // You might want to add proper updateTrip function to your services
+    try {
+      // For now, we'll delete and recreate - you should implement proper update
+      await updateTrip(tripData);
+    } catch (error) {
+      console.error("Error updating trip:", error);
+      throw error;
     }
   };
 
@@ -307,7 +315,6 @@ export default function TripForm() {
           onCancel={hideDeparturePicker}
           date={formData.departureTime}
           locale="vi_VN"
-          //   headerTextIOS="Chọn thời gian khởi hành"
           confirmTextIOS="Xác nhận"
           cancelTextIOS="Hủy"
         />
@@ -319,7 +326,6 @@ export default function TripForm() {
           onCancel={hideArrivalPicker}
           date={formData.arrivalTime}
           locale="vi_VN"
-          //   headerTextIOS="Chọn thời gian đến"
           confirmTextIOS="Xác nhận"
           cancelTextIOS="Hủy"
         />

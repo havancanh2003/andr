@@ -1,8 +1,6 @@
-// app/admin/routes.tsx
-import { db } from "@/firebaseConfig";
+import { deleteRoute, getRoutesWithStops } from "@/schema/databaseService";
 import { IRoute } from "@/schema/interfaces";
 import { useRouter } from "expo-router";
-import { onValue, ref, remove } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,21 +21,18 @@ export default function RoutesManagement() {
     loadRoutes();
   }, []);
 
-  const loadRoutes = () => {
-    const routesRef = ref(db, "routes");
-    onValue(routesRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const routesList = Object.keys(data).map((key) => ({
-          ...data[key],
-          id: key,
-        }));
-        setRoutes(routesList);
-      } else {
-        setRoutes([]);
-      }
+  const loadRoutes = async () => {
+    try {
+      setLoading(true);
+      const routesList = await getRoutesWithStops();
+      setRoutes(routesList);
+    } catch (error) {
+      console.error("Error loading routes:", error);
+      Alert.alert("Lỗi", "Không thể tải danh sách tuyến đường");
+      setRoutes([]);
+    } finally {
       setLoading(false);
-    });
+    }
   };
 
   const handleDelete = (route: IRoute) => {
@@ -49,17 +44,20 @@ export default function RoutesManagement() {
         {
           text: "Xóa",
           style: "destructive",
-          onPress: () => deleteRoute(route.id),
+          onPress: () => deleteRouteFromDB(route.id),
         },
       ]
     );
   };
 
-  const deleteRoute = async (routeId: string) => {
+  const deleteRouteFromDB = async (routeId: string) => {
     try {
-      await remove(ref(db, `routes/${routeId}`));
+      await deleteRoute(routeId);
       Alert.alert("Thành công", "Đã xóa tuyến đường");
+      // Reload the list after deletion
+      await loadRoutes();
     } catch (error) {
+      console.error("Error deleting route:", error);
       Alert.alert("Lỗi", "Không thể xóa tuyến đường");
     }
   };

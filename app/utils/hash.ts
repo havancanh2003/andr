@@ -16,3 +16,16 @@ export function verifyPassword(
 ): boolean {
   return simpleHash(password) === hashedPassword;
 }
+// Tạo ID đơn giản
+export const generateId = (): string => {
+  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
+};
+
+// Tạo booking code
+export const generateBookingCode = (): string => {
+  return (
+    "BK" +
+    Date.now().toString().substr(-6) +
+    Math.random().toString(36).substr(2, 3).toUpperCase()
+  );
+};

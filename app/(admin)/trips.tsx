@@ -1,8 +1,7 @@
 // app/admin/trips.tsx
-import { db } from "@/firebaseConfig";
+import { deleteTrip, getTripsWithDetails } from "@/schema/databaseService";
 import { ITrip } from "@/schema/interfaces";
 import { useRouter } from "expo-router";
-import { onValue, ref, remove } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,27 +22,22 @@ export default function TripsManagement() {
     loadTrips();
   }, []);
 
-  const loadTrips = () => {
-    const tripsRef = ref(db, "trips");
-    onValue(tripsRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const tripsList = Object.keys(data).map((key) => ({
-          ...data[key],
-          id: key,
-        }));
-        // Sắp xếp theo thời gian khởi hành (sắp tới trước)
-        tripsList.sort(
-          (a, b) =>
-            new Date(a.departureTime).getTime() -
-            new Date(b.departureTime).getTime()
-        );
-        setTrips(tripsList);
-      } else {
-        setTrips([]);
-      }
+  const loadTrips = async () => {
+    try {
+      const tripsData = await getTripsWithDetails({});
+      // Sắp xếp theo thời gian khởi hành (sắp tới trước)
+      tripsData.sort(
+        (a, b) =>
+          new Date(a.departureTime).getTime() -
+          new Date(b.departureTime).getTime()
+      );
+      setTrips(tripsData);
+    } catch (error) {
+      Alert.alert("Lỗi", "Không thể tải danh sách chuyến đi");
+      console.error(error);
+    } finally {
       setLoading(false);
-    });
+    }
   };
 
   const handleDelete = (trip: ITrip) => {
@@ -55,18 +49,21 @@ export default function TripsManagement() {
         {
           text: "Xóa",
           style: "destructive",
-          onPress: () => deleteTrip(trip.id),
+          onPress: () => deleteTripHandler(trip.id),
         },
       ]
     );
   };
 
-  const deleteTrip = async (tripId: string) => {
+  const deleteTripHandler = async (tripId: string) => {
     try {
-      await remove(ref(db, `trips/${tripId}`));
+      await deleteTrip(tripId);
       Alert.alert("Thành công", "Đã xóa chuyến đi");
+      // Reload danh sách
+      loadTrips();
     } catch (error) {
       Alert.alert("Lỗi", "Không thể xóa chuyến đi");
+      console.error(error);
     }
   };
 

@@ -1,8 +1,7 @@
 // app/admin/vehicles.tsx
-import { db } from "@/firebaseConfig";
+import { deleteVehicle, getVehicles } from "@/schema/databaseService";
 import { IVehicle } from "@/schema/interfaces";
 import { useRouter } from "expo-router";
-import { onValue, ref, remove } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,21 +22,16 @@ export default function VehiclesManagement() {
     loadVehicles();
   }, []);
 
-  const loadVehicles = () => {
-    const vehiclesRef = ref(db, "vehicles");
-    onValue(vehiclesRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const vehiclesList = Object.keys(data).map((key) => ({
-          ...data[key],
-          id: key,
-        }));
-        setVehicles(vehiclesList);
-      } else {
-        setVehicles([]);
-      }
+  const loadVehicles = async () => {
+    try {
+      const vehiclesData = await getVehicles();
+      setVehicles(vehiclesData);
+    } catch (error) {
+      Alert.alert("Lỗi", "Không thể tải danh sách xe");
+      console.error(error);
+    } finally {
       setLoading(false);
-    });
+    }
   };
 
   const handleDelete = (vehicle: IVehicle) => {
@@ -46,17 +40,20 @@ export default function VehiclesManagement() {
       {
         text: "Xóa",
         style: "destructive",
-        onPress: () => deleteVehicle(vehicle.id),
+        onPress: () => deleteVehicleHandler(vehicle.id),
       },
     ]);
   };
 
-  const deleteVehicle = async (vehicleId: string) => {
+  const deleteVehicleHandler = async (vehicleId: string) => {
     try {
-      await remove(ref(db, `vehicles/${vehicleId}`));
+      await deleteVehicle(vehicleId);
       Alert.alert("Thành công", "Đã xóa xe");
+      // Reload danh sách
+      loadVehicles();
     } catch (error) {
       Alert.alert("Lỗi", "Không thể xóa xe");
+      console.error(error);
     }
   };
 

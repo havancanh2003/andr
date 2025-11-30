@@ -1,8 +1,12 @@
-// app/admin/booking-detail.tsx
-import { db } from "@/firebaseConfig";
+import {
+  addNotification,
+  getBookingById,
+  getTripById,
+  updateBookingStatus,
+  updateTripSeats,
+} from "@/schema/databaseService";
 import { IBooking, INotification } from "@/schema/interfaces";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { get, onValue, push, ref, set, update } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -13,6 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { generateId } from "../utils/hash";
 
 export default function BookingDetail() {
   const { id } = useLocalSearchParams();
@@ -22,23 +27,29 @@ export default function BookingDetail() {
 
   useEffect(() => {
     if (id) {
-      const bookingRef = ref(db, `bookings/${id}`);
-      onValue(bookingRef, (snapshot) => {
-        const data = snapshot.val();
-        if (data) {
-          setBooking({ ...data, id: id as string });
-        }
-        setLoading(false);
-      });
+      loadBooking();
     }
   }, [id]);
+
+  const loadBooking = async () => {
+    try {
+      setLoading(true);
+      const bookingData = await getBookingById(id as string);
+      setBooking(bookingData);
+    } catch (error) {
+      console.error("Error loading booking:", error);
+      Alert.alert("Lỗi", "Không thể tải thông tin vé");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleConfirm = () => {
     Alert.alert("Xác nhận vé", "Bạn có chắc chắn muốn xác nhận vé này?", [
       { text: "Hủy", style: "cancel" },
       {
         text: "Xác nhận",
-        onPress: () => updateBookingStatus("confirmed"),
+        onPress: () => updateBookingStatusInDB("confirmed"),
       },
     ]);
   };
@@ -49,49 +60,41 @@ export default function BookingDetail() {
       {
         text: "Hủy vé",
         style: "destructive",
-        onPress: () => updateBookingStatus("cancelled"),
+        onPress: () => updateBookingStatusInDB("cancelled"),
       },
     ]);
   };
 
-  const updateBookingStatus = async (newStatus: "confirmed" | "cancelled") => {
+  const updateBookingStatusInDB = async (
+    newStatus: "confirmed" | "cancelled"
+  ) => {
     if (!booking) return;
 
     try {
-      const bookingRef = ref(db, `bookings/${booking.id}`);
-      const updates: any = {
-        bookingStatus: newStatus,
-      };
+      // Cập nhật trạng thái booking trong SQLite
+      await updateBookingStatus(booking.id, newStatus);
 
       if (newStatus === "cancelled") {
-        // updates.paymentStatus = "refunded";
-
         // Cập nhật lại danh sách ghế đã đặt trong trip
-        const tripRef = ref(db, `trips/${booking.tripId}`);
-        const tripSnapshot = await get(tripRef);
+        const trip = await getTripById(booking.tripId);
+        if (trip && Array.isArray(trip.bookedSeats)) {
+          // Lọc bỏ ghế đã hủy khỏi danh sách bookedSeats
+          const updatedBookedSeats = trip.bookedSeats.filter(
+            (seat: number) => seat !== booking.seatNumber
+          );
 
-        if (tripSnapshot.exists()) {
-          const tripData = tripSnapshot.val();
-          if (tripData.bookedSeats && Array.isArray(tripData.bookedSeats)) {
-            // Lọc bỏ ghế đã hủy khỏi danh sách bookedSeats
-            const updatedBookedSeats = tripData.bookedSeats.filter(
-              (seat: number) => seat !== booking.seatNumber
-            );
-
-            // Cập nhật lại danh sách ghế đã đặt
-            await update(tripRef, {
-              bookedSeats: updatedBookedSeats,
-            });
-          }
+          // Cập nhật lại danh sách ghế đã đặt và tăng availableSeats
+          const newAvailableSeats = trip.availableSeats + 1;
+          await updateTripSeats(
+            booking.tripId,
+            updatedBookedSeats,
+            newAvailableSeats
+          );
         }
-      }
 
-      await update(bookingRef, updates);
-      if (newStatus === "cancelled") {
         // Gửi thông báo cho người dùng
-        const notiRef = push(ref(db, "notifications"));
-        const noti: INotification = {
-          id: notiRef.key!,
+        const notification: INotification = {
+          id: generateId(),
           userId: booking.userId,
           title: "Vé đã bị hủy",
           message: `Vé mã ${booking.bookingCode} trên chuyến ${booking.tripInfo.routeName} đã bị hủy. Số tiền sẽ được hoàn lại (nếu đã thanh toán).`,
@@ -101,8 +104,9 @@ export default function BookingDetail() {
           createdAt: new Date().toISOString(),
           read: false,
         };
-        await set(notiRef, noti);
+        await addNotification(notification);
       }
+
       Alert.alert(
         "Thành công",
         `Đã cập nhật trạng thái vé thành ${
@@ -111,8 +115,8 @@ export default function BookingDetail() {
         [{ text: "OK", onPress: () => router.back() }]
       );
     } catch (error) {
+      console.error("Error updating booking status:", error);
       Alert.alert("Lỗi", "Không thể cập nhật trạng thái vé");
-      console.error(error);
     }
   };
 
